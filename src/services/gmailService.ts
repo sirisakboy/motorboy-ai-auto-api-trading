@@ -1,8 +1,16 @@
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { auth, workspaceGoogleProvider, GMAIL_SCOPES } from '../firebase';
 import { TradingSignal } from '../types';
 
-export { GMAIL_SCOPES };
+export const GMAIL_SCOPES = [
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.modify',
+];
+
+export const CALENDAR_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.readonly',
+  'https://www.googleapis.com/auth/calendar.events.readonly',
+  'https://www.googleapis.com/auth/calendar.events',
+];
 
 export interface GmailProfile {
   emailAddress: string;
@@ -44,7 +52,7 @@ export interface SendEmailParams {
 
 /**
  * In-memory storage for Google OAuth Access Token.
- * Per Workspace security requirements, NEVER store access tokens in localStorage or sessionStorage.
+ * Never store access tokens in localStorage or sessionStorage.
  */
 let cachedAccessToken: string | null = null;
 
@@ -60,33 +68,88 @@ export function clearCachedAccessToken() {
   cachedAccessToken = null;
 }
 
+function getOAuthClientId(): string {
+  const metaEnv = (import.meta as { env?: Record<string, string | undefined> })?.env;
+  return (metaEnv?.VITE_GOOGLE_OAUTH_CLIENT_ID || '').trim();
+}
+
+function loadGsiScript(): Promise<void> {
+  if ((window as { google?: { accounts?: { oauth2?: unknown } } }).google?.accounts?.oauth2) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('โหลด Google Identity Services ไม่สำเร็จ')), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('โหลด Google Identity Services ไม่สำเร็จ'));
+    document.head.appendChild(script);
+  });
+}
+
 /**
- * Prompt user with Google popup to obtain a fresh access token with Gmail scopes
+ * Prompt user with Google Identity Services popup to obtain an OAuth access token.
+ * Requires VITE_GOOGLE_OAUTH_CLIENT_ID (old Firebase cloud project removed).
  */
 let isPopupOpen = false;
 export async function requestGmailAccessToken(): Promise<string> {
+  const clientId = getOAuthClientId();
+  if (!clientId) {
+    throw new Error('ปิดการเชื่อมต่อ Cloud Project เดิมแล้ว — กรุณาตั้งค่า VITE_GOOGLE_OAUTH_CLIENT_ID หากต้องการเชื่อมต่อ Gmail/Calendar');
+  }
   if (isPopupOpen) {
     throw new Error('หน้าต่างเข้าสู่ระบบกำลังเปิดอยู่ กรุณารอสักครู่');
   }
   isPopupOpen = true;
   try {
-    const result = await signInWithPopup(auth, workspaceGoogleProvider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('ไม่สามารถรับ Access Token จากการเข้าสู่ระบบ Google ได้');
+    await loadGsiScript();
+    const googleApi = (window as unknown as {
+      google?: {
+        accounts?: {
+          oauth2?: {
+            initTokenClient: (config: {
+              client_id: string;
+              scope: string;
+              callback: (resp: { access_token?: string; error?: string; error_description?: string }) => void;
+              error_callback?: (err: { type?: string; message?: string }) => void;
+            }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
+          };
+        };
+      };
+    }).google;
+
+    const initTokenClient = googleApi?.accounts?.oauth2?.initTokenClient;
+    if (!initTokenClient) {
+      throw new Error('ไม่พบ Google OAuth client ในเบราว์เซอร์');
     }
-    cachedAccessToken = credential.accessToken;
-    return credential.accessToken;
-  } catch (error: any) {
-    if (error?.code === 'auth/popup-closed-by-user' || error?.code === 'auth/cancelled-popup-request') {
-      console.info('User cancelled the Google popup.');
-      throw new Error('หน้าต่างยืนยันตัวตนถูกปิด');
-    } else if (error?.code === 'auth/popup-blocked') {
-      console.warn('Popup blocked by browser.');
-      throw new Error('เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตให้ป๊อปอัปทำงานสำหรับเว็บไซต์นี้');
-    }
-    console.error('Failed to obtain Gmail access token:', error);
-    throw error;
+
+    const token = await new Promise<string>((resolve, reject) => {
+      const client = initTokenClient({
+        client_id: clientId,
+        scope: [...GMAIL_SCOPES, ...CALENDAR_SCOPES].join(' '),
+        callback: (resp) => {
+          if (resp.error || !resp.access_token) {
+            reject(new Error(resp.error_description || resp.error || 'ไม่สามารถรับ Access Token จาก Google ได้'));
+            return;
+          }
+          resolve(resp.access_token);
+        },
+        error_callback: (err) => {
+          reject(new Error(err?.message || 'หน้าต่างยืนยันตัวตนถูกปิดหรือถูกบล็อก'));
+        },
+      });
+      client.requestAccessToken({ prompt: 'consent' });
+    });
+
+    cachedAccessToken = token;
+    return token;
   } finally {
     isPopupOpen = false;
   }

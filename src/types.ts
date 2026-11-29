@@ -258,7 +258,7 @@ export interface UserSettingsProfile {
   updatedAt: string;
 }
 
-/** Unified realtime chat message (Firestore `chatRooms/{roomId}/messages`). */
+/** Unified local chat message. */
 export interface ChatMessage {
   id: string;
   uid: string;

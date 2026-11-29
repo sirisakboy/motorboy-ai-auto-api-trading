@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, Sparkles, X, Star, History, Radio } from 'lucide-react';
-import { signOut, User } from 'firebase/auth';
-import { auth, db } from './firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
 import { AtsMatrixDashboard } from './components/AtsMatrixDashboard';
 import { isAtsMatrixTrigger } from './services/atsMatrixService';
 import { GLOBAL_ROOM_ID, sendRoomMessage } from './services/chatRoomService';
+import { clearCachedAccessToken } from './services/gmailService';
+
+interface AppUser {
+  uid: string;
+  displayName?: string | null;
+  email?: string | null;
+  photoURL?: string | null;
+}
 import {
   CryptoCoin,
   ForexPair,
@@ -83,26 +88,16 @@ import {
 } from './services/firebaseSync';
 
 export const App: React.FC = () => {
-  const [user, setUser] = useState<User | null>(() => auth.currentUser || ({ uid: 'guest', displayName: 'Guest' } as unknown as User));
+  const [user, setUser] = useState<AppUser>({
+    uid: 'guest',
+    displayName: 'Guest',
+    email: null,
+    photoURL: null,
+  });
 
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((currentUser) => {
-      if (currentUser) {
-        setUser(currentUser);
-      } else {
-        setUser({ uid: 'guest', displayName: 'Guest' } as unknown as User);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const handleSignOut = async () => {
-    try {
-      await signOut(auth);
-      setUser({ uid: 'guest', displayName: 'Guest' } as unknown as User);
-    } catch (error) {
-      console.error('Error signing out', error);
-    }
+  const handleSignOut = () => {
+    clearCachedAccessToken();
+    setUser({ uid: 'guest', displayName: 'Guest', email: null, photoURL: null });
   };
 
   // State
@@ -183,7 +178,6 @@ export const App: React.FC = () => {
   const [customPeaks, setCustomPeaks] = useState<Record<string, number>>(loadCustomPeaks);
   const [geminiApiKey, setGeminiApiKey] = useState<string>('');
   const [historyEntries, setHistoryEntries] = useState<TradingHistoryEntry[]>([]);
-  const [globalSession, setGlobalSession] = useState<any>(null);
   const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(true);
   /* eslint-disable-next-line */
   const [psychologySettings, setPsychologySettings] = useState<TradingPsychologySettings>({
@@ -201,23 +195,6 @@ export const App: React.FC = () => {
       setIsMusicPlaying(true);
     }
   }, [isMusicPlaying]);
-
-  useEffect(() => {
-    const docRef = doc(db, 'sessions', 'global');
-    const unsubscribe = onSnapshot(
-      docRef,
-      (docSnap) => {
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          setGlobalSession(data);
-        }
-      },
-      (e) => {
-        console.debug('Global session onSnapshot info:', e?.message);
-      }
-    );
-    return () => unsubscribe();
-  }, []);
 
   // Computed Drawdown Assets & Portfolio Risk Summary
   const drawdownAssets = useMemo(
@@ -1347,11 +1324,6 @@ export const App: React.FC = () => {
                 <span>·</span>
                 <span>Real-Time Multi-Asset & AI Deep Analytics</span>
               </div>
-              {globalSession?.title && (
-                <div className="text-[11px] px-2.5 py-1 rounded-lg bg-[#131826] border border-[#1E2638] text-slate-400">
-                  Global Session: <span className="font-medium text-slate-200">{globalSession.title}</span>
-                </div>
-              )}
             </div>
           </footer>
         </div>
