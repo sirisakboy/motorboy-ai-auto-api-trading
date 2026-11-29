@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, Sparkles, X, Star, History, Radio } from 'lucide-react';
-import { downloadDailyCsvExport } from './services/dailyCsvExportService';
+import { signOut, User } from 'firebase/auth';
+import { auth, db } from './firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { AtsMatrixDashboard } from './components/AtsMatrixDashboard';
 import { isAtsMatrixTrigger } from './services/atsMatrixService';
 import { GLOBAL_ROOM_ID, sendRoomMessage } from './services/chatRoomService';
@@ -38,8 +40,7 @@ import {
 } from './services/apiClient';
 import { categorizeHeadlinesWithGemini } from './services/headlineCategorizationService';
 import { t } from './i18n';
-import { getLiveUsdThb, setActiveUsdThbRate } from './utils';
-import { useModalA11y } from './hooks/useModalA11y';
+import { getLiveUsdThb } from './utils';
 import { Header } from './components/Header';
 import { CryptoCard } from './components/CryptoCard';
 import { ForexCard } from './components/ForexCard';
@@ -49,38 +50,19 @@ import { ForeignStockCard } from './components/ForeignStockCard';
 import { PriceChartCanvas } from './components/PriceChartCanvas';
 import { MarketHoursCard } from './components/MarketHoursCard';
 import { NewsCard } from './components/NewsCard';
-import { SystemHealthPanel } from './components/SystemHealthPanel';
-import { AiAnalysisPanel } from './components/AiAnalysisPanel';
-import { BackgroundMusic } from './components/BackgroundMusic';
+import { ApiStatusCard } from './components/ApiStatusCard';
 import { SignalDetailModal } from './components/SignalDetailModal';
 import { ForexDetailModal } from './components/ForexDetailModal';
 import { StockDetailModal } from './components/StockDetailModal';
 import { SettingsDialog } from './components/SettingsDialog';
 import { HistoryList } from './components/HistoryList';
 import { TradingHistoryEntry } from './types';
+import { GmailModal } from './components/GmailModal';
+import { CalendarModal } from './components/CalendarModal';
 import { ChatModal } from './components/ChatModal';
 import { RiskCalculatorModal } from './components/RiskCalculatorModal';
 import { DrawdownAlertBanner } from './components/DrawdownAlertBanner';
 import { DrawdownMonitorModal } from './components/DrawdownMonitorModal';
-import {
-  autoPeakValues,
-  loadAutoPeaks,
-  observationsFromFeeds,
-  saveAutoPeaks,
-  trackPeaks,
-  type AutoPeakBook,
-} from './services/peakTracker';
-import { MascotOverlay } from './components/MascotOverlay';
-import { useMascotStore } from './services/mascotService';
-import {
-  publishMascotFeed,
-  requestAtsDashboardTab,
-  useMascotFeed,
-  type MascotWindowContext,
-  type MascotWindowSurface,
-} from './mascot/feed';
-import { registerMascotActionHandlers, type MascotMarket } from './mascot/actions';
-import { announceMascot } from './mascot/announce';
 import {
   buildDrawdownAssets,
   computePortfolioDrawdownSummary,
@@ -100,25 +82,36 @@ import {
   clearAllUserHistory,
 } from './services/firebaseSync';
 
-const LOCAL_USER = {
-  uid: 'local',
-  displayName: 'Trader',
-  email: null as string | null,
-  photoURL: null as string | null,
-};
-
 export const App: React.FC = () => {
-  const user = LOCAL_USER;
+  const [user, setUser] = useState<User | null>(() => auth.currentUser || ({ uid: 'guest', displayName: 'Guest' } as unknown as User));
+
+  useEffect(() => {
+    const unsubscribe = auth.onAuthStateChanged((currentUser) => {
+      if (currentUser) {
+        setUser(currentUser);
+      } else {
+        setUser({ uid: 'guest', displayName: 'Guest' } as unknown as User);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setUser({ uid: 'guest', displayName: 'Guest' } as unknown as User);
+    } catch (error) {
+      console.error('Error signing out', error);
+    }
+  };
 
   // State
   const [cryptoList, setCryptoList] = useState<CryptoCoin[]>(CRYPTO_INITIAL);
   const [forexRates, setForexRates] = useState<ForexPair[]>([]);
   const [stockIndices, setStockIndices] = useState<StockIndex[]>(STOCK_SYMBOLS);
-  /* สัญญาณคริปโตคำนวณจาก cryptoList ตรง ๆ (derived state)
-     เดิมใช้ state + interval 15 วิ ทำให้การ์ดแสดงราคาสดแต่ SL/TP มาจากราคาเก่า
-     (ผู้ใช้เห็น LONG ราคา $71,692 แต่ SL $90,364) — ตอนนี้คำนวณใหม่ทุกครั้งที่ราคาเปลี่ยน */
-  const signals: TradingSignal[] = useMemo(() => generateRealSignals(cryptoList), [cryptoList]);
-
+  const [signals, setSignals] = useState<TradingSignal[]>(() =>
+    generateRealSignals(CRYPTO_INITIAL)
+  );
   const [forexSignals, setForexSignals] = useState<TradingSignal[]>([]);
   const [thaiStocks, setThaiStocks] = useState<ThaiStock[]>(THAI_STOCKS);
   const [foreignStocks, setForeignStocks] = useState<ForeignStock[]>(FOREIGN_STOCKS);
@@ -151,30 +144,23 @@ export const App: React.FC = () => {
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [showAtsMatrixModal, setShowAtsMatrixModal] = useState<boolean>(false);
   const [isAtsMatrixMode, setIsAtsMatrixMode] = useState<boolean>(false);
-
-  // Accessibility wiring for the four inline dialogs rendered in this component.
-  const newsModalRef = useModalA11y({ onClose: () => setShowNewsModal(false), enabled: showNewsModal });
-  const watchlistModalRef = useModalA11y({ onClose: () => setShowWatchlistModal(false), enabled: showWatchlistModal });
-  const historyModalRef = useModalA11y({ onClose: () => setShowHistoryModal(false), enabled: showHistoryModal });
-  const atsModalRef = useModalA11y({ onClose: () => setShowAtsMatrixModal(false), enabled: showAtsMatrixModal });
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [useThb, setUseThb] = useState<boolean>(false);
-  // The dashboard is dark-only by design: only 8 of 26 components implement a
-  // light palette, so the old 06:00–18:00 auto-flip half-inverted the UI.
-  const [isDark] = useState<boolean>(true);
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    const hours = new Date().getHours();
+    return hours < 6 || hours >= 18;
+  });
 
-  // Mascot: initial onboarding greeting (kept from the Co-Pilot feature).
+  // Automatic day/night theme check according to current time (Day: 06:00-18:00 light, Night: 18:00-06:00 dark)
   useEffect(() => {
-    const openTimer = setTimeout(() => {
-      useMascotStore.getState().setMascotState('ONBOARDING');
-    }, 1500);
-    const closeTimer = setTimeout(() => {
-      useMascotStore.getState().resetToIdle();
-    }, 11500);
-    return () => {
-      clearTimeout(openTimer);
-      clearTimeout(closeTimer);
+    const updateThemeByTime = () => {
+      const hours = new Date().getHours();
+      const isNight = hours < 6 || hours >= 18;
+      setIsDark(isNight);
     };
+    updateThemeByTime();
+    const interval = setInterval(updateThemeByTime, 60000);
+    return () => clearInterval(interval);
   }, []);
 
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(false);
@@ -187,18 +173,18 @@ export const App: React.FC = () => {
   const [selectedSignal, setSelectedSignal] = useState<TradingSignal | null>(null);
   const [selectedForex, setSelectedForex] = useState<ForexPair | null>(null);
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [showGmail, setShowGmail] = useState<boolean>(false);
+  const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showChat, setShowChat] = useState<boolean>(false);
-  // A question carried from the mascot into the chat composer (never auto-sent).
-  const [chatSeed, setChatSeed] = useState<string>('');
   const [showRiskCalc, setShowRiskCalc] = useState<boolean>(false);
   const [showDrawdownModal, setShowDrawdownModal] = useState<boolean>(false);
   const [drawdownDismissed, setDrawdownDismissed] = useState<boolean>(false);
   const [drawdownThresholds, setDrawdownThresholds] = useState<DrawdownThresholds>(loadThresholds);
   const [customPeaks, setCustomPeaks] = useState<Record<string, number>>(loadCustomPeaks);
-  // จุดพีคที่ AI เก็บให้อัตโนมัติ (high-water mark จากราคาสด)
-  const [autoPeaks, setAutoPeaks] = useState<AutoPeakBook>(loadAutoPeaks);
   const [geminiApiKey, setGeminiApiKey] = useState<string>('');
   const [historyEntries, setHistoryEntries] = useState<TradingHistoryEntry[]>([]);
+  const [globalSession, setGlobalSession] = useState<any>(null);
+  const [isMusicPlaying, setIsMusicPlaying] = useState<boolean>(true);
   /* eslint-disable-next-line */
   const [psychologySettings, setPsychologySettings] = useState<TradingPsychologySettings>({
     riskToleranceLevel: 'MODERATE',
@@ -206,21 +192,32 @@ export const App: React.FC = () => {
     dailyLimitRiskPct: 2,
   });
 
-  // AI ตั้งจุดพีคอัตโนมัติแบบเรียลไทม์ — ทุกครั้งที่ฟีดราคาใหม่เข้ามา
-  // (คริปโต/หุ้นไทย/หุ้นต่างประเทศ/ฟอเร็กซ์ อัปเดตทุก 15 วินาที) ระบบจะเก็บ
-  // high-water mark ไว้ใน localStorage ⇒ drawdown ทำงานได้ทันทีโดยไม่ต้อง onboard
-  useEffect(() => {
-    setAutoPeaks((prev) => {
-      const next = trackPeaks(
-        prev,
-        observationsFromFeeds({ cryptoList, thaiStocks, foreignStocks, forexRates })
-      );
-      if (next !== prev) saveAutoPeaks(next);
-      return next;
-    });
-  }, [cryptoList, thaiStocks, foreignStocks, forexRates]);
+  const handleToggleMusic = useCallback(() => {
+    if (isMusicPlaying) {
+      stopBgMusic();
+      setIsMusicPlaying(false);
+    } else {
+      initBgMusic();
+      setIsMusicPlaying(true);
+    }
+  }, [isMusicPlaying]);
 
-  const aiPeakValues = useMemo(() => autoPeakValues(autoPeaks), [autoPeaks]);
+  useEffect(() => {
+    const docRef = doc(db, 'sessions', 'global');
+    const unsubscribe = onSnapshot(
+      docRef,
+      (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          setGlobalSession(data);
+        }
+      },
+      (e) => {
+        console.debug('Global session onSnapshot info:', e?.message);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
 
   // Computed Drawdown Assets & Portfolio Risk Summary
   const drawdownAssets = useMemo(
@@ -232,9 +229,8 @@ export const App: React.FC = () => {
         forexRates,
         thresholds: drawdownThresholds,
         customPeaks,
-        autoPeaks: aiPeakValues,
       }),
-    [cryptoList, thaiStocks, foreignStocks, forexRates, drawdownThresholds, customPeaks, aiPeakValues]
+    [cryptoList, thaiStocks, foreignStocks, forexRates, drawdownThresholds, customPeaks]
   );
 
   const portfolioDrawdownSummary = useMemo(
@@ -262,8 +258,6 @@ export const App: React.FC = () => {
       drawdownThresholds.soundEnabled
     ) {
       playDrawdownAlertChime('CRITICAL');
-      // The mascot's own observer raises KILL_SWITCH_ACTIVE from the breach
-      // count published to mascot/feed.ts — one owner for that decision.
     }
     prevBreachedCountRef.current = criticalCount;
   }, [criticalOrExtremeAssets.length, drawdownThresholds.soundEnabled]);
@@ -306,7 +300,15 @@ export const App: React.FC = () => {
     }
   };
 
-  // 0. User Settings & History Sync (Local Browser Storage)
+  // Embedded calming music: load YouTube IFrame API, ramp volume 0→70%, loop forever.
+  useEffect(() => {
+    initBgMusic();
+    return () => {
+      stopBgMusic();
+    };
+  }, []);
+
+  // 0. User Settings & History Sync (Local Device & Google Account)
   useEffect(() => {
     const targetUid = user?.uid || 'local';
 
@@ -345,8 +347,6 @@ export const App: React.FC = () => {
   foreignRef.current = foreignStocks;
   const indexRef = useRef<StockIndex[]>(stockIndices);
   indexRef.current = stockIndices;
-  const newsRef = useRef<NewsArticle[]>(newsList);
-  newsRef.current = newsList;
 
   // 1. Memoized API Update Functions with Error Handling & Failover
   const updateCryptoPrices = useCallback(async () => {
@@ -454,10 +454,6 @@ export const App: React.FC = () => {
       second: '2-digit',
     });
 
-    const setMascotState = useMascotStore.getState().setMascotState;
-    const resetMascot = useMascotStore.getState().resetToIdle;
-
-    setMascotState('SCANNING');
     await Promise.allSettled([
       updateCryptoPrices(),
       updateForex(),
@@ -470,43 +466,12 @@ export const App: React.FC = () => {
       isChecking: false,
       lastChecked: `${nowStr} ICT`,
     }));
-    setTimeout(resetMascot, 2000);
   }, [updateCryptoPrices, updateForex, updateStocks, updateNews]);
 
-  // 1. Binance WebSocket Connection with auto-reconnect & throttled batch update (1s max)
+  // 1. Binance WebSocket Connection with auto-reconnect & immediate fallback
   useEffect(() => {
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let reconnectAttempt = 0;
-    const pendingUpdates = new Map<string, CryptoCoin>();
-    let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const flushUpdates = () => {
-      if (pendingUpdates.size === 0) return;
-      const updates = new Map(pendingUpdates);
-      pendingUpdates.clear();
-
-      setCryptoList((prev) => {
-        return prev.map((c) => {
-          const u = updates.get(c.binanceSymbol.toLowerCase());
-          if (!u) return c;
-          const flash =
-            u.price > c.price
-              ? 'UP'
-              : u.price < c.price
-              ? 'DOWN'
-              : 'NONE';
-          return {
-            ...c,
-            price: u.price,
-            change: u.change,
-            high: u.high,
-            low: u.low,
-            volume: u.volume,
-            flash,
-          };
-        });
-      });
-    };
 
     const connectWs = () => {
       if (wsRef.current) {
@@ -519,13 +484,28 @@ export const App: React.FC = () => {
 
       wsRef.current = startBinanceWebSocket(
         (updatedCoin) => {
-          pendingUpdates.set(updatedCoin.binanceSymbol.toLowerCase(), updatedCoin);
-          if (!flushTimer) {
-            flushTimer = setTimeout(() => {
-              flushTimer = null;
-              flushUpdates();
-            }, 1000);
-          }
+          setCryptoList((prev) => {
+            return prev.map((c) => {
+              if (c.binanceSymbol.toLowerCase() === updatedCoin.binanceSymbol.toLowerCase()) {
+                const flash =
+                  updatedCoin.price > c.price
+                    ? 'UP'
+                    : updatedCoin.price < c.price
+                    ? 'DOWN'
+                    : 'NONE';
+                return {
+                  ...c,
+                  price: updatedCoin.price,
+                  change: updatedCoin.change,
+                  high: updatedCoin.high,
+                  low: updatedCoin.low,
+                  volume: updatedCoin.volume,
+                  flash,
+                };
+              }
+              return c;
+            });
+          });
         },
         (status) => {
           setApiStatus((prev) => ({ ...prev, binanceWs: status }));
@@ -546,7 +526,6 @@ export const App: React.FC = () => {
     connectWs();
 
     return () => {
-      if (flushTimer) clearTimeout(flushTimer);
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (wsRef.current) {
         try {
@@ -558,47 +537,39 @@ export const App: React.FC = () => {
     };
   }, [updateCryptoPrices]);
 
-  // 2. Crypto signals are derived from the live list (see `signals` below).
-  //    Keeping a separate state here is what allowed SL/TP to drift away from
-  //    the price shown on the card, so the 15s refresh loop is gone.
+  // 2. Refresh crypto signals on a 15s throttle
+  useEffect(() => {
+    const updateSignals = () => setSignals(generateRealSignals(cryptoListRef.current));
+    updateSignals();
+    const interval = setInterval(updateSignals, 15000);
+    return () => clearInterval(interval);
+  }, []);
 
   // 3. Crypto REST Fallback Polling (immediate mount + every 30s)
   useEffect(() => {
     updateCryptoPrices();
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      updateCryptoPrices();
-    }, 30000);
+    const interval = setInterval(updateCryptoPrices, 30000);
     return () => clearInterval(interval);
   }, [updateCryptoPrices]);
 
   // 4. Forex Periodic Polling (immediate mount + every 15s)
   useEffect(() => {
     updateForex();
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      updateForex();
-    }, 15000);
+    const interval = setInterval(updateForex, 15000);
     return () => clearInterval(interval);
   }, [updateForex]);
 
   // 5. Thai & Foreign Stock + Index Polling (immediate mount + every 60s)
   useEffect(() => {
     updateStocks();
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      updateStocks();
-    }, 60000);
+    const interval = setInterval(updateStocks, 60000);
     return () => clearInterval(interval);
   }, [updateStocks]);
 
   // 6. News Periodic Polling (immediate mount + every 300s)
   useEffect(() => {
     updateNews();
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      updateNews();
-    }, 300000);
+    const interval = setInterval(updateNews, 300000);
     return () => clearInterval(interval);
   }, [updateNews]);
 
@@ -609,11 +580,7 @@ export const App: React.FC = () => {
 
     const runHeadlineCategorization = async () => {
       try {
-        // read the freshest headlines: the effect only re-subscribes when the
-        // *length* changes, so a captured `newsList` would re-send stale titles
-        const currentNews = newsRef.current;
-        if (currentNews.length === 0) return;
-        const categorized = await categorizeHeadlinesWithGemini(currentNews, geminiApiKey);
+        const categorized = await categorizeHeadlinesWithGemini(newsList, geminiApiKey);
         if (isMounted && Array.isArray(categorized) && categorized.length > 0) {
           setNewsList(categorized);
         }
@@ -623,22 +590,18 @@ export const App: React.FC = () => {
     };
 
     runHeadlineCategorization();
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      void runHeadlineCategorization();
-    }, 600000); // Categorize headlines every 10 mins (free-tier friendly)
+    const interval = setInterval(runHeadlineCategorization, 180000); // Categorize headlines every 3 mins
     return () => {
       isMounted = false;
       clearInterval(interval);
     };
   }, [newsList.length, geminiApiKey]);
 
-  // 7. Clock tick every 30s for Bangkok ICT Market Hours (ultra-low CPU)
+  // 7. Clock tick every 1s for Bangkok ICT Market Hours
   useEffect(() => {
     const interval = setInterval(() => {
-      if (document.hidden) return;
       setMarketHours(computeMarketHours());
-    }, 30000);
+    }, 1000);
     return () => clearInterval(interval);
   }, []);
 
@@ -654,474 +617,6 @@ export const App: React.FC = () => {
     [forexRates]
   );
 
-  const atsActiveTab = useMascotFeed((s) => s.atsActiveTab);
-
-  // Build real-time window & focus awareness context for Mascot AI across EVERY screen/modal
-  const mascotWindowContext: MascotWindowContext = useMemo(() => {
-    const openWindows: string[] = [];
-    if (selectedSignal) openWindows.push(`SignalDetail:${selectedSignal.symbol}`);
-    if (selectedForex) openWindows.push(`ForexDetail:${selectedForex.pair}`);
-    if (selectedThaiStock) openWindows.push(`ThaiStockDetail:${selectedThaiStock.symbol}`);
-    if (selectedForeignStock) openWindows.push(`ForeignStockDetail:${selectedForeignStock.symbol}`);
-    if (showAtsMatrixModal) openWindows.push(atsActiveTab === 'BACKTEST' ? 'BacktestLab' : 'AtsMatrix');
-    if (showChat) openWindows.push('ChatModal');
-    if (showNewsModal) openWindows.push('NewsModal');
-    if (showWatchlistModal) openWindows.push('WatchlistModal');
-    if (showHistoryModal) openWindows.push('HistoryModal');
-    if (showRiskCalc) openWindows.push('RiskCalculator');
-    if (showDrawdownModal) openWindows.push('DrawdownMonitor');
-    if (showSettings) openWindows.push('Settings');
-
-    const tabLabels = ['คริปโต', 'ฟอเร็กซ์', 'หุ้นไทย SET', 'หุ้นต่างประเทศ US', 'ดัชนีตลาดโลก'];
-    const activeTabLabel = tabLabels[selectedTab] || 'คริปโต';
-
-    let activeSurface: MascotWindowSurface = 'DASHBOARD_CRYPTO';
-    let windowTitleTh = `หน้าหลัก · ${activeTabLabel}`;
-    let focusHint = 'ติดตามแนวโน้มราคา จุดรับ-ต้าน และสัญญาณเทรดหลัก';
-
-    if (selectedSignal) {
-      activeSurface = 'SIGNAL_DETAIL_MODAL';
-      windowTitleTh = `รายละเอียดสัญญาณ · ${selectedSignal.symbol}`;
-      focusHint = `โฟกัส Risk/Reward แผนเข้าเทรด จุด Stop Loss และ Take Profit ของ ${selectedSignal.symbol}`;
-    } else if (selectedForex) {
-      activeSurface = 'FOREX_DETAIL_MODAL';
-      windowTitleTh = `รายละเอียดฟอเร็กซ์ · ${selectedForex.pair}`;
-      focusHint = `โฟกัสอัตราดอกเบี้ย ข่าวเศรษฐกิจมหภาค และความผันผวนของคู่เงิน ${selectedForex.pair}`;
-    } else if (selectedThaiStock || selectedForeignStock) {
-      const sym = selectedThaiStock?.symbol || selectedForeignStock?.symbol || '';
-      activeSurface = 'STOCK_DETAIL_MODAL';
-      windowTitleTh = `วิเคราะห์หุ้นรายตัว · ${sym}`;
-      focusHint = `โฟกัสพื้นฐาน งบดุล ปัจจัยเร่ง และจังหวะแนวรับ-แนวต้านของ ${sym}`;
-    } else if (showAtsMatrixModal || isAtsMatrixMode) {
-      if (atsActiveTab === 'BACKTEST') {
-        activeSurface = 'ATS_BACKTEST_MODAL';
-        windowTitleTh = 'ห้องทดสอบกลยุทธ์ย้อนหลัง (Backtest Lab)';
-        focusHint = 'โฟกัส Win Rate, Sharpe Ratio, Max Drawdown และผลตอบแทนเทียบ Buy & Hold จากคลังข้อมูลย้อนหลัง 1,000 วัน';
-      } else {
-        activeSurface = 'ATS_MATRIX_MODAL';
-        windowTitleTh = 'ATS Matrix & Niulai4 Cockpit';
-        focusHint = 'โฟกัสสัญญาณ Order Flow ความเร็วสูง ความหนาแน่น Order Book และความผันผวนระยะสั้น';
-      }
-    } else if (showDrawdownModal) {
-      activeSurface = 'DRAWDOWN_MODAL';
-      windowTitleTh = 'ตรวจจับและคุมความเสี่ยง Drawdown';
-      focusHint = 'โฟกัสการรักษาเงินต้น การตัดขาดทุนตามเกณฑ์ และระยะห่างจากจุดพีคสูงสุด';
-    } else if (showRiskCalc) {
-      activeSurface = 'RISK_CALC_MODAL';
-      windowTitleTh = 'คำนวณความเสี่ยงและขนาด Position';
-      focusHint = 'โฟกัสสัดส่วนความเสี่ยงต่อไม้ (% Risk/Trade), ระยะ Stop Loss และความคุ้มค่า Risk/Reward';
-    } else if (showNewsModal) {
-      activeSurface = 'NEWS_MODAL';
-      windowTitleTh = 'ศูนย์ข่าวตลาด & วิเคราะห์ผลกระทบ';
-      focusHint = 'โฟกัสข่าวระดับ High Impact และความอ่อนไหวของสินทรัพย์แต่ละประเภทต่อข่าวสำคัญ';
-    } else if (showChat) {
-      activeSurface = 'CHAT_MODAL';
-      windowTitleTh = 'ห้องสนทนา AI Deep Analyze';
-      focusHint = 'โฟกัสการวิเคราะห์เชิงลึก ข่าวสด และกลยุทธ์หลายกรอบเวลา';
-    } else if (showWatchlistModal) {
-      activeSurface = 'WATCHLIST_MODAL';
-      windowTitleTh = 'รายการโปรด (Watchlist)';
-      focusHint = 'โฟกัสสินทรัพย์ที่ผู้ใช้ติดตามเป็นพิเศษและการแจ้งเตือนราคา';
-    } else if (showHistoryModal) {
-      activeSurface = 'HISTORY_MODAL';
-      windowTitleTh = 'ประวัติการวิเคราะห์ & สัญญาณที่บันทึก';
-      focusHint = 'โฟกัสการทบทวนผลลัพธ์ย้อนหลังและบทเรียนจากแผนเดิม';
-    } else if (showSettings) {
-      activeSurface = 'SETTINGS_MODAL';
-      windowTitleTh = 'ตั้งค่าระบบและจิตวิทยาการเทรด';
-      focusHint = 'โฟกัสค่าความเสี่ยงรายวัน การแจ้งเตือนราคา สกุลเงิน และการตั้งค่า API';
-    } else {
-      const surfaceByTab: MascotWindowSurface[] = [
-        'DASHBOARD_CRYPTO',
-        'DASHBOARD_FOREX',
-        'DASHBOARD_THAI_STOCK',
-        'DASHBOARD_FOREIGN_STOCK',
-        'DASHBOARD_INDICES',
-      ];
-      activeSurface = surfaceByTab[selectedTab] || 'DASHBOARD_CRYPTO';
-    }
-
-    return {
-      activeSurface,
-      windowTitleTh,
-      activeTabLabel,
-      selectedAsset: selectedChartAsset,
-      openWindows,
-      focusHint,
-    };
-  }, [
-    selectedTab,
-    selectedChartAsset,
-    atsActiveTab,
-    isAtsMatrixMode,
-    showAtsMatrixModal,
-    showChat,
-    showNewsModal,
-    showWatchlistModal,
-    showHistoryModal,
-    showSettings,
-    showRiskCalc,
-    showDrawdownModal,
-    selectedSignal,
-    selectedForex,
-    selectedThaiStock,
-    selectedForeignStock,
-  ]);
-
-  // Mascot: the dashboard only publishes what it knows; the mascot decides what
-  // to do about it (see mascot/feed.ts + mascot/observer.ts).
-  useEffect(() => {
-    publishMascotFeed({
-      cryptoList,
-      signals,
-      useThb,
-      usdThbRate,
-      apiKey: geminiApiKey,
-      drawdownBreaches: criticalOrExtremeAssets.length,
-      worstDrawdownPct: portfolioDrawdownSummary.worstDrawdownPct,
-      forexRates,
-      thaiStocks,
-      foreignStocks,
-      watchlist: Array.from(watchlist),
-      windowContext: mascotWindowContext,
-    });
-  }, [
-    cryptoList,
-    signals,
-    useThb,
-    usdThbRate,
-    geminiApiKey,
-    criticalOrExtremeAssets.length,
-    portfolioDrawdownSummary.worstDrawdownPct,
-    forexRates,
-    thaiStocks,
-    foreignStocks,
-    watchlist,
-    mascotWindowContext,
-  ]);
-
-
-  /** One door to the chat: the mascot and the header both come through here. */
-  const openChat = useCallback((question?: string) => {
-    setChatSeed(question?.trim() ?? '');
-    setShowChat(true);
-  }, []);
-
-  // Live action refs so dynamically registered Mascot capabilities never hit stale closures
-  const actionDataRef = useRef({
-    signals,
-    forexSignals,
-    forexRates,
-    thaiStocks,
-    foreignStocks,
-    stockIndices,
-    cryptoList,
-    useThb,
-    notificationsEnabled,
-    isAtsMatrixMode,
-    handleToggleWatchlist: (_sym: string) => {},
-    handleSetAlert: (_sym: string, _price: number) => {},
-    handleToggleCurrency: (_val: boolean) => {},
-    handleToggleNotifications: () => {},
-    handleRefreshAllApis: () => Promise.resolve(),
-  });
-
-  // The mascot may navigate, filter, switch panels and invoke any safe sandbox feature dynamically — never trade.
-  useEffect(() => {
-    const tabForMarket = (market?: MascotMarket): number | null => {
-      switch (market) {
-        case 'crypto':
-          return 0;
-        case 'forex':
-          return 1;
-        case 'th':
-          return 2;
-        case 'us':
-          return 3;
-        case 'index':
-          return 4;
-        default:
-          return null;
-      }
-    };
-
-    const resolveChartSelection = (rawSymbol: string, marketHint?: MascotMarket) => {
-      const q = rawSymbol.trim().toUpperCase();
-      const data = actionDataRef.current;
-
-      const coin = data.cryptoList.find(
-        (c) => c.symbol.toUpperCase() === q || c.id.toUpperCase() === q || c.binanceSymbol.toUpperCase() === `${q}USDT`
-      );
-      if (coin && (!marketHint || marketHint === 'crypto')) {
-        setSelectedTab(0);
-        setSelectedChartAsset(coin.id);
-        return true;
-      }
-
-      const fx = data.forexRates.find(
-        (f) => f.pair.toUpperCase() === q || f.pair.replace('/', '').toUpperCase() === q
-      );
-      if (fx && (!marketHint || marketHint === 'forex')) {
-        setSelectedTab(1);
-        setSelectedChartAsset(fx.pair);
-        return true;
-      }
-
-      const th = data.thaiStocks.find((s) => s.symbol.toUpperCase() === q);
-      if (th && (!marketHint || marketHint === 'th')) {
-        setSelectedTab(2);
-        setSelectedChartAsset(th.symbol);
-        return true;
-      }
-
-      const us = data.foreignStocks.find((s) => s.symbol.toUpperCase() === q);
-      if (us && (!marketHint || marketHint === 'us')) {
-        setSelectedTab(3);
-        setSelectedChartAsset(us.symbol);
-        return true;
-      }
-
-      const idx = data.stockIndices.find(
-        (s) => s.symbol.toUpperCase() === q || s.name.toUpperCase().includes(q)
-      );
-      if (idx && (!marketHint || marketHint === 'index')) {
-        setSelectedTab(4);
-        setSelectedChartAsset(idx.symbol);
-        return true;
-      }
-
-      const tab = tabForMarket(marketHint);
-      if (tab !== null) setSelectedTab(tab);
-      setSelectedChartAsset(rawSymbol.trim());
-      return true;
-    };
-
-    const openDetailForSymbol = (rawSymbol: string, marketHint?: MascotMarket) => {
-      const q = rawSymbol.trim().toUpperCase();
-      const data = actionDataRef.current;
-
-      const sig = data.signals.find(
-        (s) => s.symbol.toUpperCase() === q || s.base.toUpperCase() === q
-      );
-      if (sig && (!marketHint || marketHint === 'crypto')) {
-        setSelectedTab(0);
-        setSelectedSignal(sig);
-        return;
-      }
-
-      const fx = data.forexRates.find(
-        (f) => f.pair.toUpperCase() === q || f.pair.replace('/', '').toUpperCase() === q
-      );
-      if (fx && (!marketHint || marketHint === 'forex')) {
-        setSelectedTab(1);
-        setSelectedForex(fx);
-        return;
-      }
-
-      const th = data.thaiStocks.find((s) => s.symbol.toUpperCase() === q);
-      if (th && (!marketHint || marketHint === 'th')) {
-        setSelectedTab(2);
-        setSelectedThaiStock(th);
-        return;
-      }
-
-      const us = data.foreignStocks.find((s) => s.symbol.toUpperCase() === q);
-      if (us && (!marketHint || marketHint === 'us')) {
-        setSelectedTab(3);
-        setSelectedForeignStock(us);
-        return;
-      }
-
-      // Fallback: filter to the symbol
-      const tab = tabForMarket(marketHint);
-      if (tab !== null) setSelectedTab(tab);
-      setSearchQuery(rawSymbol.trim());
-    };
-
-    const closeSpecificOrAll = (target?: string) => {
-      if (!target || target === 'all') {
-        setShowNewsModal(false);
-        setShowWatchlistModal(false);
-        setShowHistoryModal(false);
-        setShowAtsMatrixModal(false);
-        setShowSettings(false);
-        setShowChat(false);
-        setShowRiskCalc(false);
-        setShowDrawdownModal(false);
-        setSelectedSignal(null);
-        setSelectedForex(null);
-        setSelectedThaiStock(null);
-        setSelectedForeignStock(null);
-        return;
-      }
-      switch (target) {
-        case 'news':
-          setShowNewsModal(false);
-          break;
-        case 'chat':
-          setShowChat(false);
-          break;
-        case 'watchlist':
-          setShowWatchlistModal(false);
-          break;
-        case 'history':
-          setShowHistoryModal(false);
-          break;
-        case 'settings':
-          setShowSettings(false);
-          break;
-        case 'risk_calc':
-          setShowRiskCalc(false);
-          break;
-        case 'drawdown':
-          setShowDrawdownModal(false);
-          break;
-        case 'ats_matrix':
-        case 'backtest':
-          setShowAtsMatrixModal(false);
-          break;
-        case 'detail':
-          setSelectedSignal(null);
-          setSelectedForex(null);
-          setSelectedThaiStock(null);
-          setSelectedForeignStock(null);
-          break;
-      }
-    };
-
-    return registerMascotActionHandlers({
-      change_asset: (action) => {
-        if (action.name !== 'change_asset') return;
-        const tab = tabForMarket(action.market);
-        if (tab !== null) setSelectedTab(tab);
-        setSearchQuery(action.symbol);
-        resolveChartSelection(action.symbol, action.market);
-      },
-      filter_stocks: (action) => {
-        if (action.name !== 'filter_stocks') return;
-        const tab = tabForMarket(action.market);
-        if (tab !== null) setSelectedTab(tab);
-        setSearchQuery(action.query);
-      },
-      open_news: () => setShowNewsModal(true),
-      open_chat: (action) => {
-        if (action.name !== 'open_chat') return;
-        openChat(action.question);
-      },
-      open_window: (action) => {
-        if (action.name !== 'open_window') return;
-        switch (action.window) {
-          case 'news':
-            setShowNewsModal(true);
-            break;
-          case 'chat':
-            openChat();
-            break;
-          case 'watchlist':
-            setShowWatchlistModal(true);
-            break;
-          case 'history':
-            setShowHistoryModal(true);
-            break;
-          case 'settings':
-            setShowSettings(true);
-            break;
-          case 'risk_calc':
-            setShowRiskCalc(true);
-            break;
-          case 'drawdown':
-            setShowDrawdownModal(true);
-            break;
-          case 'ats_matrix':
-            requestAtsDashboardTab('LIVE_MATRIX');
-            setShowAtsMatrixModal(true);
-            break;
-          case 'backtest':
-            requestAtsDashboardTab('BACKTEST');
-            setShowAtsMatrixModal(true);
-            break;
-        }
-      },
-      close_window: (action) => {
-        if (action.name !== 'close_window') return;
-        closeSpecificOrAll(action.window);
-      },
-      switch_market_tab: (action) => {
-        if (action.name !== 'switch_market_tab') return;
-        const tab = tabForMarket(action.market);
-        if (tab !== null) setSelectedTab(tab);
-      },
-      select_chart_asset: (action) => {
-        if (action.name !== 'select_chart_asset') return;
-        resolveChartSelection(action.symbol, action.market);
-      },
-      inspect_asset: (action) => {
-        if (action.name !== 'inspect_asset') return;
-        openDetailForSymbol(action.symbol, action.market);
-      },
-      toggle_currency: (action) => {
-        if (action.name !== 'toggle_currency') return;
-        const targetThb =
-          action.currency === 'THB'
-            ? true
-            : action.currency === 'USD'
-              ? false
-              : !actionDataRef.current.useThb;
-        actionDataRef.current.handleToggleCurrency(targetThb);
-      },
-      toggle_notifications: (action) => {
-        if (action.name !== 'toggle_notifications') return;
-        if (
-          typeof action.enabled === 'boolean' &&
-          action.enabled === actionDataRef.current.notificationsEnabled
-        ) {
-          return;
-        }
-        actionDataRef.current.handleToggleNotifications();
-      },
-      toggle_watchlist: (action) => {
-        if (action.name !== 'toggle_watchlist') return;
-        actionDataRef.current.handleToggleWatchlist(action.symbol);
-      },
-      set_price_alert: (action) => {
-        if (action.name !== 'set_price_alert') return;
-        actionDataRef.current.handleSetAlert(action.symbol, action.targetPrice);
-      },
-      refresh_market_data: () => {
-        void actionDataRef.current.handleRefreshAllApis();
-      },
-      toggle_ats_inline: (action) => {
-        if (action.name !== 'toggle_ats_inline') return;
-        setIsAtsMatrixMode((prev) =>
-          typeof action.enabled === 'boolean' ? action.enabled : !prev
-        );
-      },
-      clear_filters: () => {
-        setSearchQuery('');
-      },
-      sync_local_archive: () => {
-        void fetch('/api/archive/daily/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ force: false }),
-        }).catch(() => {});
-      },
-      export_daily_csv: (action) => {
-        if (action.name !== 'export_daily_csv') return;
-        void downloadDailyCsvExport({
-          dateKey: action.dateKey,
-          dataset: action.dataset || 'combined',
-        }).catch(() => {});
-      },
-    });
-  }, [openChat]);
-
-  // Publish the same rate to the formatters so every ฿ amount on screen —
-  // ticker, cards, detail modals, history — converts with one number.
-  useEffect(() => {
-    setActiveUsdThbRate(usdThbRate);
-  }, [usdThbRate]);
-
   // All tradeable signals for the risk calculator picker
   const allSignals = useMemo(
     () => [...signals, ...forexSignals, ...thaiStockSignals, ...foreignStockSignals],
@@ -1129,32 +624,24 @@ export const App: React.FC = () => {
   );
 
   // 7. Load Chart Data for Selected Asset
-  // `isForexChart` is a primitive on purpose: depending on the Set itself made
-  // the chart refetch every time forex rates ticked (every 15s).
-  const isForexChart = forexPairSet.has(selectedChartAsset);
   useEffect(() => {
     let isCancelled = false;
     setChartLoading(true);
 
-    fetchPriceHistory(selectedChartAsset, isForexChart)
-      .then((data) => {
-        if (!isCancelled) setChartData(data);
-      })
-      .catch((err: unknown) => {
-        // A failed candle request used to leave the spinner running forever and
-        // surface as an unhandled promise rejection.
-        if (isCancelled) return;
-        console.warn('Chart data request failed:', err);
-        setChartData(null);
-      })
-      .finally(() => {
-        if (!isCancelled) setChartLoading(false);
-      });
+    fetchPriceHistory(
+      selectedChartAsset,
+      forexPairSet.has(selectedChartAsset)
+    ).then((data) => {
+      if (!isCancelled) {
+        setChartData(data);
+        setChartLoading(false);
+      }
+    });
 
     return () => {
       isCancelled = true;
     };
-  }, [selectedChartAsset, isForexChart]);
+  }, [selectedChartAsset, forexPairSet]);
 
   // Helper: show toast, auto-clear after 5s, and remove the triggered alert.
   // Memoised so the price-alert effect dependency is stable.
@@ -1174,7 +661,6 @@ export const App: React.FC = () => {
           current: fmt(currentPrice * multiplier),
         })
       );
-      useMascotStore.getState().setMascotState('TP_CELEBRATE');
       setPriceAlerts((prev) =>
         prev.filter(
           (a) => !(a.symbol === symbol && a.targetPrice === targetPrice)
@@ -1236,12 +722,8 @@ export const App: React.FC = () => {
     triggerPriceAlert,
   ]);
 
-  // Handlers with Local Browser Storage Sync
+  // Handlers with Firestore Cloud Sync
   const handleToggleWatchlist = (symbol: string) => {
-    const wasWatched = watchlist.has(symbol);
-    announceMascot(
-      wasWatched ? `เอาออก ${symbol} แล้วครับ` : `เพิ่ม ${symbol} เข้า watchlist ให้แล้วครับ`
-    );
     setWatchlist((prev) => {
       const next = new Set(prev);
       if (next.has(symbol)) {
@@ -1285,11 +767,9 @@ export const App: React.FC = () => {
   };
 
   const handleSaveApiKey = async (newKey: string) => {
-    // ตัดช่องว่างหัว-ท้ายเสมอ: คีย์ที่ copy มามักติดขึ้นบรรทัดใหม่
-    const normalized = newKey.trim();
-    setGeminiApiKey(normalized);
+    setGeminiApiKey(newKey);
     const targetUid = user?.uid || 'local';
-    await saveUserSettings(targetUid, { geminiApiKey: normalized });
+    await saveUserSettings(targetUid, { geminiApiKey: newKey });
   };
 
   const handleToggleCurrency = (val: boolean) => {
@@ -1307,24 +787,6 @@ export const App: React.FC = () => {
     saveUserSettings(targetUid, { notificationsEnabled: nextVal }).catch((err) =>
       console.error('Failed to sync notifications setting:', err)
     );
-  };
-
-  actionDataRef.current = {
-    signals,
-    forexSignals,
-    forexRates,
-    thaiStocks,
-    foreignStocks,
-    stockIndices,
-    cryptoList,
-    useThb,
-    notificationsEnabled,
-    isAtsMatrixMode,
-    handleToggleWatchlist,
-    handleSetAlert,
-    handleToggleCurrency,
-    handleToggleNotifications,
-    handleRefreshAllApis,
   };
 
   const handleSavePsychologySettings = async (settings: TradingPsychologySettings) => {
@@ -1413,21 +875,16 @@ export const App: React.FC = () => {
 
     <div
       className={`min-h-screen ${
-        isDark ? 'bg-[#0F1117] text-[#ECEAF4]' : 'bg-[#F8FAFC] text-[#0F172A]'
+        isDark ? 'bg-[#0B0F19] text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'
       } flex flex-col font-sans transition-colors duration-200 overflow-x-hidden w-full max-w-[100vw]`}
     >
       {/* Toast Notification */}
       {alertToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-4 right-4 left-4 sm:left-auto z-[60] sm:max-w-sm bg-[#7C6CFF] text-[#0F1117] px-4 py-3 rounded-2xl shadow-xl border border-white/20 flex items-center justify-between space-x-3 animate-fade-in"
-        >
+        <div className="fixed top-4 right-4 left-4 sm:left-auto z-[60] sm:max-w-sm bg-[#818CF8] text-white px-4 py-3 rounded-2xl shadow-xl border border-white/20 flex items-center justify-between space-x-3 animate-fade-in">
           <span className="text-xs font-semibold">{alertToast}</span>
           <button
             type="button"
             onClick={() => setAlertToast(null)}
-            aria-label="ปิดการแจ้งเตือน"
             className="text-white/80 hover:text-white text-xs font-bold px-1"
           >
             ✕
@@ -1444,15 +901,21 @@ export const App: React.FC = () => {
         isDark={isDark}
         notifEnabled={notificationsEnabled}
         alertCount={priceAlerts.length}
+        user={user}
+        isMusicPlaying={isMusicPlaying}
+        onToggleMusic={handleToggleMusic}
         onToggleCurrency={() => setUseThb(!useThb)}
         onToggleNotifications={() =>
           setNotificationsEnabled(!notificationsEnabled)
         }
         onOpenSettings={() => setShowSettings(true)}
-        onOpenChat={openChat}
+        onOpenGmail={() => setShowGmail(true)}
+        onOpenCalendar={() => setShowCalendar(true)}
+        onOpenChat={() => setShowChat(true)}
         onOpenRiskCalc={() => setShowRiskCalc(true)}
         onOpenDrawdown={() => setShowDrawdownModal(true)}
         onOpenAtsMatrix={() => setShowAtsMatrixModal(true)}
+        onSignOut={handleSignOut}
         drawdownBreachCount={breachedDrawdownAssets.length}
       />
 
@@ -1480,10 +943,10 @@ export const App: React.FC = () => {
               <div className="lg:col-span-8 space-y-6">
                 {/* Asset Tabs & Filter — Floating Action Sidebar Style Bar */}
                 <div className="space-y-4">
-                  <div className="rounded-[20px] bg-[#141725] border border-white/[0.07] p-3 shadow-lg">
+                  <div className="rounded-[20px] bg-[#131826] border border-[#1E2638] p-3 shadow-lg">
                     <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
                       {/* Tabs / Filters */}
-                      <div className="flex items-center space-x-1 bg-[#0F1117] p-1 rounded-xl border border-white/[0.07] overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] max-w-full">
+                      <div className="flex items-center space-x-1 bg-[#0B0F19] p-1 rounded-xl border border-[#1E2638] overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] max-w-full">
                         {tabs.map((tab, idx) => (
                           <button
                             key={tab.label}
@@ -1498,8 +961,8 @@ export const App: React.FC = () => {
                             }}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center space-x-1.5 shrink-0 ${
                               selectedTab === idx
-                                ? 'bg-[#7C6CFF] text-[#0F1117] font-bold shadow-xs'
-                                : 'text-[#A7A4B8] hover:text-white'
+                                ? 'bg-[#818CF8] text-white font-bold shadow-xs'
+                                : 'text-[#94A3B8] hover:text-white'
                             }`}
                           >
                             <span>{tab.label}</span>
@@ -1508,7 +971,7 @@ export const App: React.FC = () => {
                                 className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                                   selectedTab === idx
                                     ? 'bg-black/30 text-white'
-                                    : 'bg-[#222640] text-[#A89FFF]'
+                                    : 'bg-[#1E2638] text-[#A5B4FC]'
                                 }`}
                               >
                                 {tab.count}
@@ -1521,23 +984,23 @@ export const App: React.FC = () => {
                       {/* Right Action Group: Search Bar + News & AI Hub Button */}
                       <div className="flex items-center gap-2">
                         <div className="relative flex-1 sm:flex-initial">
-                          <Search className="w-4 h-4 text-[#A7A4B8] absolute left-3 top-1/2 -translate-y-1/2" />
+                          <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="ค้นหาสินทรัพย์..."
-                            className="w-full sm:w-44 bg-[#0F1117] border border-white/[0.07] focus:border-[#7C6CFF] rounded-xl pl-9 pr-3 py-1.5 text-xs text-[#ECEAF4] outline-none placeholder-[#A7A4B8]"
+                            className="w-full sm:w-44 bg-[#0B0F19] border border-[#1E2638] focus:border-[#818CF8] rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-100 outline-none placeholder-[#94A3B8]"
                           />
                         </div>
 
                         <button
                           type="button"
                           onClick={() => setShowWatchlistModal(true)}
-                          className="px-3 py-1.5 bg-[#7C6CFF]/15 hover:bg-[#7C6CFF]/25 border border-[#7C6CFF]/30 text-[#7C6CFF] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0"
+                          className="px-3 py-1.5 bg-[#818CF8]/15 hover:bg-[#818CF8]/25 border border-[#818CF8]/30 text-[#A5B4FC] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0"
                           title="เปิดหน้าต่าง Watchlist (รายการโปรด)"
                         >
-                          <Star className="w-3.5 h-3.5 text-[#7C6CFF] fill-[#7C6CFF]" />
+                          <Star className="w-3.5 h-3.5 text-[#818CF8] fill-[#818CF8]" />
                           <span className="hidden sm:inline">Watchlist</span>
                           {[
                             ...signals.map((s) => s.symbol),
@@ -1545,7 +1008,7 @@ export const App: React.FC = () => {
                             ...thaiStocks.map((s) => s.symbol),
                             ...foreignStocks.map((s) => s.symbol),
                           ].filter((sym) => watchlist.has(sym)).length > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#7C6CFF] text-[#0F1117]">
+                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#818CF8] text-white">
                               {[
                                 ...signals.map((s) => s.symbol),
                                 ...forexSignals.map((s) => s.symbol),
@@ -1559,13 +1022,13 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowHistoryModal(true)}
-                          className="px-3 py-1.5 bg-[#7EE0B5]/15 hover:bg-[#7EE0B5]/25 border border-[#7EE0B5]/30 text-[#7EE0B5] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0"
+                          className="px-3 py-1.5 bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/30 text-[#34D399] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0"
                           title="เปิดหน้าต่างประวัติการวิเคราะห์"
                         >
-                          <History className="w-3.5 h-3.5 text-[#7EE0B5]" />
+                          <History className="w-3.5 h-3.5 text-[#10B981]" />
                           <span className="hidden sm:inline">ประวัติ</span>
                           {historyEntries.length > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#7EE0B5] text-[#0F1117]">
+                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#10B981] text-white">
                               {historyEntries.length}
                             </span>
                           )}
@@ -1574,7 +1037,7 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowNewsModal(true)}
-                          className="px-3 py-1.5 bg-[#4CC9F0]/15 hover:bg-[#4CC9F0]/25 border border-[#4CC9F0]/30 text-[#4CC9F0] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0"
+                          className="px-3 py-1.5 bg-[#0284C7]/15 hover:bg-[#0284C7]/25 border border-[#0284C7]/30 text-[#38BDF8] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0"
                           title="เปิดหน้าต่างข่าวสาร & วิเคราะห์ AI"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
@@ -1585,12 +1048,12 @@ export const App: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setShowAtsMatrixModal(true)}
-                          className="px-3 py-1.5 bg-[#7EE0B5]/15 hover:bg-[#7EE0B5]/25 border border-[#7EE0B5]/40 text-[#7EE0B5] rounded-xl text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+                          className="px-3 py-1.5 bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/40 text-[#34D399] rounded-xl text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
                           title="เปิดโหมด ATS MATRIX (Polymarket & Crypto Arbitrage)"
                         >
-                          <Radio className="w-3.5 h-3.5 text-[#7EE0B5]" />
+                          <Radio className="w-3.5 h-3.5 text-[#34D399]" />
                           <span className="hidden sm:inline">ATS Matrix</span>
-                          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#7EE0B5] text-black font-extrabold">
+                          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[#10B981] text-black font-extrabold">
                             LIVE
                           </span>
                         </button>
@@ -1599,19 +1062,19 @@ export const App: React.FC = () => {
 
                     {/* Auto-detected ATS MATRIX Trigger Banner */}
                     {isAtsMatrixTrigger(searchQuery) && (
-                      <div className="mt-3 p-3 rounded-xl bg-gradient-to-r from-[#7EE0B5]/20 via-[#141725] to-[#4CC9F0]/20 border border-[#7EE0B5]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_20px_rgba(0,255,102,0.15)] animate-in fade-in duration-300">
+                      <div className="mt-3 p-3 rounded-xl bg-gradient-to-r from-[#00FF66]/20 via-[#0A0D14] to-[#00F0FF]/20 border border-[#00FF66]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_20px_rgba(0,255,102,0.15)] animate-in fade-in duration-300">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-lg bg-[#7EE0B5]/20 border border-[#7EE0B5]/50 flex items-center justify-center text-[#7EE0B5] shrink-0 animate-pulse">
+                          <div className="w-8 h-8 rounded-lg bg-[#00FF66]/20 border border-[#00FF66]/50 flex items-center justify-center text-[#00FF66] shrink-0 animate-pulse">
                             <Radio className="w-4 h-4" />
                           </div>
                           <div>
                             <div className="text-xs font-mono font-black text-white flex items-center gap-2">
                               <span>⚡ สลับเป็น ATS MATRIX MODE (MARKETS / BTC / POLYMARKET)</span>
-                              <span className="text-[9px] px-1.5 py-0.5 rounded-sm bg-[#7EE0B5] text-black font-extrabold">
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-sm bg-[#00FF66] text-black font-extrabold">
                                 AUTO-DETECTED
                               </span>
                             </div>
-                            <p className="text-[11px] font-mono text-[#ECEAF4] mt-0.5">
+                            <p className="text-[11px] font-mono text-slate-300 mt-0.5">
                               ตรวจพบคำค้นหาเกี่ยวข้อง — เปิดวิเคราะห์ Torus Model, Feed Latency, Inefficiency และทำนาย 1M/15M/1H
                             </p>
                           </div>
@@ -1623,14 +1086,14 @@ export const App: React.FC = () => {
                               setIsAtsMatrixMode(true);
                               setShowAtsMatrixModal(true);
                             }}
-                            className="px-3 py-1.5 rounded-lg bg-[#7EE0B5] hover:bg-[#7EE0B5]/90 text-black text-xs font-mono font-black transition-all shadow-[0_0_12px_rgba(0,255,102,0.3)] cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#00FF66] hover:bg-[#00FF66]/90 text-black text-xs font-mono font-black transition-all shadow-[0_0_12px_rgba(0,255,102,0.3)] cursor-pointer"
                           >
                             เปิด Cockpit ทันที
                           </button>
                           <button
                             type="button"
                             onClick={() => setIsAtsMatrixMode((v) => !v)}
-                            className="px-3 py-1.5 rounded-lg bg-[#222640] hover:bg-[#222640] text-[#ECEAF4] text-xs font-mono font-bold transition-all border border-white/[0.07] cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono font-bold transition-all border border-slate-700 cursor-pointer"
                           >
                             {isAtsMatrixMode ? 'ซ่อนในแดชบอร์ด' : 'แสดงในแดชบอร์ด'}
                           </button>
@@ -1651,20 +1114,18 @@ export const App: React.FC = () => {
                 )}
 
                 {/* Real Price Chart Canvas with Asset Selector */}
-                <div className="rounded-[20px] bg-[#141725] border border-white/[0.07] p-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-3 border-b border-white/[0.07]/60 gap-2">
+                <div className="rounded-[20px] bg-[#1A1D29] border border-[#252A3A] p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-3 border-b border-[#252A3A]/60 gap-2">
                     <div>
                       <h2 className="text-white font-bold text-sm">
-                        กราฟราคา 1,000 วัน & ค่าเฉลี่ย EMA (20/50)
+                        กราฟราคา 90 วัน & ค่าเฉลี่ย EMA (20/50)
                       </h2>
-                      <p className="text-[#A7A4B8] text-[11px] mt-0.5">
-                        {/* ไม่ยืนยันว่าเป็นข้อมูลสดตรงนี้ — ให้ป้ายบนกราฟเป็นผู้บอกสถานะจริง/สำรอง
-                            (เดิมบรรทัดนี้เขียนว่า "ดึงข้อมูลจริง" ขณะที่ป้ายบนกราฟขึ้น "ออฟไลน์") */}
-                        {selectedTab === 0 && 'Binance 1D Klines 1,000 วัน · EMA (20/50) · แนวรับ-แนวต้าน — สถานะข้อมูลดูที่ป้ายบนกราฟ'}
-                        {selectedTab === 1 && 'Forex 1D Closes · กรอบสวิง — สถานะข้อมูลดูที่ป้ายบนกราฟ'}
-                        {selectedTab === 2 && 'หุ้นไทย SET (.BK) รายวัน · แนวรับ-แนวต้าน — สถานะข้อมูลดูที่ป้ายบนกราฟ'}
-                        {selectedTab === 3 && 'หุ้นสหรัฐฯ (US Equities) รายวัน · EMA — สถานะข้อมูลดูที่ป้ายบนกราฟ'}
-                        {selectedTab === 4 && 'ดัชนีตลาด (SET, NASDAQ, S&P 500, DJI) 1,000 วัน — สถานะข้อมูลดูที่ป้ายบนกราฟ'}
+                      <p className="text-[#6B7280] text-[11px] mt-0.5">
+                        {selectedTab === 0 && 'ดึงข้อมูล Binance 1D Klines จริง วิเคราะห์เส้น EMA (20/50) และแนวรับ-แนวต้าน'}
+                        {selectedTab === 1 && 'ดึงข้อมูลอัตราแลกเปลี่ยน Forex 1D Closes จริง วิเคราะห์กรอบสวิง 90 วัน'}
+                        {selectedTab === 2 && 'ดึงข้อมูลราคาปิดหุ้นไทย SET (.BK) รายวันจากตลาดหลักทรัพย์ พร้อมแนวรับ-แนวต้าน'}
+                        {selectedTab === 3 && 'ดึงข้อมูลหุ้นสหรัฐฯ (US Equities) รายวันจาก NASDAQ/NYSE พร้อมเส้น EMA'}
+                        {selectedTab === 4 && 'ดึงข้อมูลดัชนีตลาดหลักทรัพย์ (SET, NASDAQ, S&P 500, DJI) กรอบย้อนหลัง 90 วัน'}
                       </p>
                     </div>
 
@@ -1677,8 +1138,8 @@ export const App: React.FC = () => {
                           onClick={() => setSelectedChartAsset(coin.id)}
                           className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap ${
                             selectedChartAsset === coin.id
-                              ? 'bg-[#7C6CFF] text-[#0F1117] shadow-xs'
-                              : 'bg-[#0F1117] text-[#A7A4B8] hover:text-white border border-white/[0.07]'
+                              ? 'bg-[#7C6CFF] text-white shadow-xs'
+                              : 'bg-[#0F1117] text-[#9CA3AF] hover:text-white border border-[#252A3A]'
                           }`}
                         >
                           {coin.symbol}
@@ -1691,8 +1152,8 @@ export const App: React.FC = () => {
                           onClick={() => setSelectedChartAsset(forex.pair)}
                           className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap ${
                             selectedChartAsset === forex.pair
-                              ? 'bg-[#7EE0B5] text-[#0F1117] shadow-xs'
-                              : 'bg-[#0F1117] text-[#A7A4B8] hover:text-white border border-white/[0.07]'
+                              ? 'bg-[#10B981] text-white shadow-xs'
+                              : 'bg-[#0F1117] text-[#9CA3AF] hover:text-white border border-[#252A3A]'
                           }`}
                         >
                           {forex.pair}
@@ -1705,8 +1166,8 @@ export const App: React.FC = () => {
                           onClick={() => setSelectedChartAsset(stock.symbol)}
                           className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap ${
                             selectedChartAsset === stock.symbol
-                              ? 'bg-[#FFB86B] text-black shadow-xs font-black'
-                              : 'bg-[#0F1117] text-[#A7A4B8] hover:text-white border border-white/[0.07]'
+                              ? 'bg-[#F59E0B] text-black shadow-xs font-black'
+                              : 'bg-[#0F1117] text-[#9CA3AF] hover:text-white border border-[#252A3A]'
                           }`}
                         >
                           {stock.symbol}
@@ -1719,8 +1180,8 @@ export const App: React.FC = () => {
                           onClick={() => setSelectedChartAsset(stock.symbol)}
                           className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap ${
                             selectedChartAsset === stock.symbol
-                              ? 'bg-[#4CC9F0] text-black shadow-xs font-black'
-                              : 'bg-[#0F1117] text-[#A7A4B8] hover:text-white border border-white/[0.07]'
+                              ? 'bg-[#38BDF8] text-black shadow-xs font-black'
+                              : 'bg-[#0F1117] text-[#9CA3AF] hover:text-white border border-[#252A3A]'
                           }`}
                         >
                           {stock.symbol}
@@ -1733,8 +1194,8 @@ export const App: React.FC = () => {
                           onClick={() => setSelectedChartAsset(idxItem.symbol)}
                           className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all shrink-0 whitespace-nowrap ${
                             selectedChartAsset === idxItem.symbol
-                              ? 'bg-[#A89FFF] text-[#0F1117] shadow-xs'
-                              : 'bg-[#0F1117] text-[#A7A4B8] hover:text-white border border-white/[0.07]'
+                              ? 'bg-[#EC4899] text-white shadow-xs'
+                              : 'bg-[#0F1117] text-[#9CA3AF] hover:text-white border border-[#252A3A]'
                           }`}
                         >
                           {idxItem.symbol}
@@ -1754,15 +1215,6 @@ export const App: React.FC = () => {
 
                 {/* Asset Tabs & Filter — Floating Action Sidebar Style Bar */}
                 <div className="space-y-4">
-                  {selectedTab >= 2 && (
-                    /* ตัวเลขคงที่ (หุ้น/ดัชนี) ต้องมีป้ายบอกเวลาอ้างอิงเสมอ */
-                    <p className="text-[10px] text-[#8E8BA3] flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded border bg-[#FFB86B]/15 border-[#FFB86B]/40 text-[#FFB86B]">
-                        ○ STALE
-                      </span>
-                      = ราคาอ้างอิง ณ เวลาที่ระบุบนการ์ด ไม่ใช่ราคาสด — ระบบไม่แต่งตัวเลขขึ้นเอง
-                    </p>
-                  )}
                   {/* Asset List Content */}
                   {selectedTab === 0 && (
                     <div className="space-y-3">
@@ -1879,27 +1331,27 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right Sidebar Column: Market Hours, AI Analysis & System Health (col-span-4) */}
+              {/* Right Sidebar Column: Market Hours & API Status (col-span-4) */}
               <div className="lg:col-span-4 space-y-6">
-                {/* The mascot is not a dashboard card any more: it floats over the
-                    page and speaks only when the detectors actually catch
-                    something (see MascotOverlay + the auto-detect effects above). */}
                 <MarketHoursCard marketHours={marketHours} />
-                <AiAnalysisPanel articles={newsList} geminiApiKey={geminiApiKey} />
-                {/* รายละเอียด API/Error Handling ถูกย่อไว้ในแท็บพับได้ ลดความรกของ sidebar */}
-                <SystemHealthPanel status={apiStatus} onRefresh={handleRefreshAllApis} />
+                <ApiStatusCard status={apiStatus} onRefresh={handleRefreshAllApis} />
               </div>
             </div>
           </main>
 
           {/* Eye-Friendly Footer */}
-          <footer className="py-6 border-t border-white/[0.07] text-xs text-[#A7A4B8] transition-colors">
+          <footer className="py-6 border-t border-[#1E2638] text-xs text-[#94A3B8] transition-colors">
             <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#ECEAF4]">MotorBoy AI-TH</span>
+                <span className="font-semibold text-slate-300">Trading Engine Pro</span>
                 <span>·</span>
                 <span>Real-Time Multi-Asset & AI Deep Analytics</span>
               </div>
+              {globalSession?.title && (
+                <div className="text-[11px] px-2.5 py-1 rounded-lg bg-[#131826] border border-[#1E2638] text-slate-400">
+                  Global Session: <span className="font-medium text-slate-200">{globalSession.title}</span>
+                </div>
+              )}
             </div>
           </footer>
         </div>
@@ -1942,8 +1394,6 @@ export const App: React.FC = () => {
               dividendYield={selectedThaiStock.dividendYield}
               marketCap={selectedThaiStock.marketCap}
               isThaiStock={true}
-              isLive={selectedThaiStock.isLive}
-              updatedAt={selectedThaiStock.updatedAt}
               useThb={useThb}
                             usdThbRate={usdThbRate}
               geminiApiKey={geminiApiKey}
@@ -1964,8 +1414,6 @@ export const App: React.FC = () => {
               pe={selectedForeignStock.pe}
               marketCap={selectedForeignStock.marketCap}
               isThaiStock={false}
-              isLive={selectedForeignStock.isLive}
-              updatedAt={selectedForeignStock.updatedAt}
               useThb={useThb}
                             usdThbRate={usdThbRate}
               geminiApiKey={geminiApiKey}
@@ -2000,13 +1448,11 @@ export const App: React.FC = () => {
 
           {/* Risk Calculator Modal */}
           <RiskCalculatorModal
-            riskTolerance={psychologySettings.riskToleranceLevel}
             isOpen={showRiskCalc}
             onClose={() => setShowRiskCalc(false)}
             useThb={useThb}
             usdThbRate={usdThbRate}
             signals={allSignals}
-            cryptoList={cryptoList}
             geminiApiKey={geminiApiKey}
             onSaveToHistory={handleSaveToHistory}
           />
@@ -2030,15 +1476,32 @@ export const App: React.FC = () => {
             isDark={isDark}
           />
 
+          {/* Gmail Trading Alert Hub */}
+          {showGmail && (
+            <GmailModal
+              isOpen={showGmail}
+              onClose={() => setShowGmail(false)}
+              userEmail={user?.email ?? null}
+              signals={signals}
+              isDark
+            />
+          )}
+
+          {/* Calendar Trading Events */}
+          {showCalendar && (
+            <CalendarModal
+              isOpen={showCalendar}
+              onClose={() => setShowCalendar(false)}
+              userEmail={user?.email ?? null}
+              isDark
+            />
+          )}
+
           {/* AI Deep Analyze Chat Room (AI 100%) */}
           {showChat && (
             <ChatModal
               isOpen={showChat}
-              onClose={() => {
-                setShowChat(false);
-                setChatSeed('');
-              }}
-              initialQuestion={chatSeed}
+              onClose={() => setShowChat(false)}
               user={user}
               cryptoList={cryptoList}
               forexRates={forexRates}
@@ -2055,27 +1518,18 @@ export const App: React.FC = () => {
 
           {/* News & AI Analysis Hub Modal */}
           {showNewsModal && (
-            <div
-              ref={newsModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="ศูนย์รวมข่าวสารตลาดและวิเคราะห์ AI"
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-              <div className="w-full max-w-2xl bg-[#141725] border border-[#222640] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-                <div className="p-4 border-b border-[#222640] flex items-center justify-between bg-gradient-to-r from-[#1C1F2E] to-[#141725]">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+              <div className="w-full max-w-2xl bg-[#131722] border border-[#2A2E39] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+                <div className="p-4 border-b border-[#2A2E39] flex items-center justify-between bg-gradient-to-r from-[#1E222D] to-[#131722]">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#7C6CFF] to-[#8E80FF] p-[1.5px]">
-                      <div className="w-full h-full bg-[#0F1117] rounded-[6.5px] flex items-center justify-center text-xs">
-                        🏍️
-                      </div>
-                    </div>
-                    <h2 className="text-white font-black text-sm tracking-tight">
-                      MotorBoy News & Analysis Hub
+                    <Sparkles className="w-5 h-5 text-[#38BDF8]" />
+                    <h2 className="text-white font-bold text-sm">
+                      ศูนย์รวมข่าวสารตลาด & วิเคราะห์ AI (Poolside)
                     </h2>
                   </div>
                   <button
                     onClick={() => setShowNewsModal(false)}
-                    className="text-[#A7A4B8] hover:text-white p-1 rounded-lg transition-colors"
+                    className="text-[#94A3B8] hover:text-white p-1 rounded-lg transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -2098,14 +1552,9 @@ export const App: React.FC = () => {
 
           {/* Watchlist Modal */}
           {showWatchlistModal && (
-            <div
-              ref={watchlistModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="รายการโปรด Watchlist"
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-              <div className="w-full max-w-2xl bg-[#141725] border border-[#222640] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-                <div className="p-4 border-b border-[#222640] flex items-center justify-between bg-gradient-to-r from-[#1C1F2E] to-[#141725]">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+              <div className="w-full max-w-2xl bg-[#131722] border border-[#2A2E39] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+                <div className="p-4 border-b border-[#2A2E39] flex items-center justify-between bg-gradient-to-r from-[#1E222D] to-[#131722]">
                   <div className="flex items-center gap-2">
                     <Star className="w-5 h-5 text-[#7C6CFF] fill-[#7C6CFF]" />
                     <h2 className="text-white font-bold text-sm">
@@ -2114,7 +1563,7 @@ export const App: React.FC = () => {
                   </div>
                   <button
                     onClick={() => setShowWatchlistModal(false)}
-                    className="text-[#A7A4B8] hover:text-white p-1 rounded-lg transition-colors"
+                    className="text-[#94A3B8] hover:text-white p-1 rounded-lg transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -2203,11 +1652,11 @@ export const App: React.FC = () => {
                       })}
                     </>
                   ) : (
-                    <div className="rounded-[18px] bg-[#141725] border border-white/[0.07] p-8 text-center">
+                    <div className="rounded-[18px] bg-[#1A1D29] border border-[#252A3A] p-8 text-center">
                       <p className="text-white text-sm font-semibold">
                         ยังไม่มีรายการใน Watchlist
                       </p>
-                      <p className="text-[#A7A4B8] text-xs mt-1">
+                      <p className="text-[#6B7280] text-xs mt-1">
                         แตะรูปดาว ⭐️ ที่การ์ดคริปโต คู่เงิน Forex หรือหุ้นไทย/ต่างประเทศ เพื่อเพิ่มลงในรายการโปรด
                       </p>
                     </div>
@@ -2219,23 +1668,18 @@ export const App: React.FC = () => {
 
           {/* History Modal */}
           {showHistoryModal && (
-            <div
-              ref={historyModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="ประวัติการวิเคราะห์"
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-              <div className="w-full max-w-3xl bg-[#141725] border border-[#222640] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-                <div className="p-4 border-b border-[#222640] flex items-center justify-between bg-gradient-to-r from-[#1C1F2E] to-[#141725]">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+              <div className="w-full max-w-3xl bg-[#131722] border border-[#2A2E39] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+                <div className="p-4 border-b border-[#2A2E39] flex items-center justify-between bg-gradient-to-r from-[#1E222D] to-[#131722]">
                   <div className="flex items-center gap-2">
-                    <History className="w-5 h-5 text-[#7EE0B5]" />
+                    <History className="w-5 h-5 text-[#10B981]" />
                     <h2 className="text-white font-bold text-sm">
-                      ประวัติการวิเคราะห์ & สัญญาณที่บันทึก (Local Storage)
+                      ประวัติการวิเคราะห์ & สัญญาณที่บันทึก (Google Sync)
                     </h2>
                   </div>
                   <button
                     onClick={() => setShowHistoryModal(false)}
-                    className="text-[#A7A4B8] hover:text-white p-1 rounded-lg transition-colors"
+                    className="text-[#94A3B8] hover:text-white p-1 rounded-lg transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -2256,12 +1700,7 @@ export const App: React.FC = () => {
 
           {/* ATS Matrix Mode Modal */}
           {showAtsMatrixModal && (
-            <div
-              ref={atsModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="ATS Matrix Cockpit"
-              className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
               <div className="w-full max-w-5xl my-auto">
                 <AtsMatrixDashboard
                   isModal
@@ -2273,17 +1712,231 @@ export const App: React.FC = () => {
               </div>
             </div>
           )}
-
-      {/* Floating AI mascot — pointer-events-none wrapper, never blocks the UI */}
-      {/* No data props: the mascot subscribes to the published feed, so it can
-          be mounted on any surface and still see live market context. */}
-      <BackgroundMusic />
-      <MascotOverlay onOpenChat={openChat} />
     </>
   );
 };
 
+// Max volume locked at 50% (20% lower than previous 70% level)
+const MAX_LOCKED_VOLUME = 50;
 
+let bgPlayers: any[] = [];
+let bgRampTimer: any = null;
+let bgGestureCleanup: (() => void) | null = null;
+let webAudioCtx: AudioContext | null = null;
+let natureSynthNodes: { gainNode?: GainNode; oscNodes?: OscillatorNode[] } = {};
 
+function startWebAudioNatureSynth() {
+  if (webAudioCtx) return;
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    webAudioCtx = new AudioCtx();
+    const masterGain = webAudioCtx.createGain();
+    // 50% max locked volume mapped to soft calming gain
+    masterGain.gain.setValueAtTime(0.08, webAudioCtx.currentTime);
+
+    // Warm 432Hz sine oscillator chord (A4 = 432Hz, E5 = 648Hz, C#5 = 540Hz)
+    const freqs = [432, 540, 648];
+    const oscNodes: OscillatorNode[] = [];
+    freqs.forEach((freq) => {
+      const osc = webAudioCtx!.createOscillator();
+      const oscGain = webAudioCtx!.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, webAudioCtx!.currentTime);
+      oscGain.gain.setValueAtTime(0.02, webAudioCtx!.currentTime);
+      osc.connect(oscGain);
+      oscGain.connect(masterGain);
+      osc.start();
+      oscNodes.push(osc);
+    });
+
+    // Gentle nature pink-noise filter for stream water / rain ambient feel
+    const bufferSize = webAudioCtx.sampleRate * 2;
+    const noiseBuffer = webAudioCtx.createBuffer(1, bufferSize, webAudioCtx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+      output[i] *= 0.03;
+      b6 = white * 0.115926;
+    }
+
+    const whiteNoise = webAudioCtx.createBufferSource();
+    whiteNoise.buffer = noiseBuffer;
+    whiteNoise.loop = true;
+
+    const filter = webAudioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(600, webAudioCtx.currentTime);
+
+    whiteNoise.connect(filter);
+    filter.connect(masterGain);
+    masterGain.connect(webAudioCtx.destination);
+    whiteNoise.start();
+
+    natureSynthNodes = { gainNode: masterGain, oscNodes };
+  } catch (err) {
+    console.warn('Web Audio Nature Synth init warning:', err);
+  }
+}
+
+function stopWebAudioNatureSynth() {
+  if (webAudioCtx) {
+    try {
+      natureSynthNodes.oscNodes?.forEach((n) => n.stop());
+      webAudioCtx.close();
+    } catch {}
+    webAudioCtx = null;
+    natureSynthNodes = {};
+  }
+}
+
+/**
+ * Start / restart the calming nature healing background audio with soft ramp up.
+ * Volume locked at maximum 50% (reduced 20% from previous 70%).
+ * Loops continuously without stopping or stuttering.
+ */
+function initBgMusic(): void {
+  const launch = () => {
+    // Start nature sound synth as ambient audio layer
+    startWebAudioNatureSynth();
+
+    if (bgPlayers.length > 0) return;
+    try {
+      const YT = (window as any).YT;
+      if (!YT || !YT.Player) return;
+
+      let host = document.getElementById('bg-music-host');
+      if (!host) {
+        host = document.createElement('div');
+        host.id = 'bg-music-host';
+        host.style.position = 'fixed';
+        host.style.left = '-9999px';
+        host.style.top = '-9999px';
+        host.style.width = '1px';
+        host.style.height = '1px';
+        host.style.overflow = 'hidden';
+        host.style.opacity = '0';
+        host.style.pointerEvents = 'none';
+        document.body.appendChild(host);
+      }
+
+      // Nature Healing Ambient Stream Video IDs
+      const musicIds = ['lE6RYpe9IT0', 'XA_EYOPNJqI', 'hK-OPtECSkw', 'xrvEs5q1vKQ'];
+      const targetId = 'bg-music-target-0';
+      let playerTarget = document.getElementById(targetId);
+      if (!playerTarget) {
+        playerTarget = document.createElement('div');
+        playerTarget.id = targetId;
+        host!.appendChild(playerTarget);
+      }
+
+      const player = new YT.Player(targetId, {
+        videoId: musicIds[0],
+        playerVars: {
+          autoplay: 1,
+          loop: 1,
+          playlist: musicIds.join(','),
+          controls: 0,
+        },
+        events: {
+          onReady: (event: any) => {
+            try {
+              event.target.mute();
+              event.target.setVolume(MAX_LOCKED_VOLUME);
+              event.target.playVideo();
+            } catch {}
+
+            const onGesture = () => {
+              if (webAudioCtx && webAudioCtx.state === 'suspended') {
+                webAudioCtx.resume();
+              }
+              try {
+                event.target.unMute();
+                event.target.setVolume(MAX_LOCKED_VOLUME);
+              } catch {}
+              cleanupGesture();
+            };
+
+            const cleanupGesture = () => {
+              window.removeEventListener('click', onGesture);
+              window.removeEventListener('keydown', onGesture);
+              window.removeEventListener('touchstart', onGesture);
+              bgGestureCleanup = null;
+            };
+
+            bgGestureCleanup = cleanupGesture;
+            window.addEventListener('click', onGesture, { once: true });
+            window.addEventListener('keydown', onGesture, { once: true });
+            window.addEventListener('touchstart', onGesture, { once: true });
+          },
+          onStateChange: (event: any) => {
+            // Loop or continue video smoothly if ended or paused
+            if (event.data === 0) {
+              try {
+                event.target.playVideo();
+              } catch {}
+            }
+          },
+          onError: (errEvent: any) => {
+            try {
+              // On error, skip to next track in playlist
+              errEvent?.target?.nextVideo?.();
+            } catch {}
+          },
+        },
+      });
+      bgPlayers.push(player);
+    } catch {
+      // Silently fall back to Web Audio Nature Synth
+    }
+  };
+
+  if ((window as any).YT && (window as any).YT.Player) {
+    launch();
+  } else {
+    if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.async = true;
+      document.head.appendChild(tag);
+    }
+    const prevReady = (window as any).onYouTubeIframeAPIReady;
+    (window as any).onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === 'function') {
+        try { prevReady(); } catch {}
+      }
+      launch();
+    };
+  }
+}
+
+function stopBgMusic(): void {
+  stopWebAudioNatureSynth();
+  if (bgGestureCleanup) {
+    bgGestureCleanup();
+    bgGestureCleanup = null;
+  }
+  if (bgRampTimer) {
+    clearInterval(bgRampTimer);
+    bgRampTimer = null;
+  }
+  bgPlayers.forEach(player => {
+    try { player.stopVideo(); } catch {}
+    try { player.destroy(); } catch {}
+  });
+  bgPlayers = [];
+  const host = document.getElementById('bg-music-host');
+  if (host && host.parentNode) {
+    try { host.parentNode.removeChild(host); } catch {}
+  }
+}
 
 export default App;

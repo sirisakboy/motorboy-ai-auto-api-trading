@@ -36,31 +36,24 @@ export async function testGeminiApiKeyWithSearch(
       body: JSON.stringify({ apiKey: apiKey.trim(), userEmail }),
     });
 
-    const data = await res.json().catch(() => null);
-
-    if (res.ok && data?.success) {
+    const data = await res.json();
+    if (res.ok && data.success) {
       return {
         success: true,
         text: data.text || 'เชื่อมต่อ Gemini API สำเร็จ!',
-        // เซิร์ฟเวอร์เป็นผู้บอกว่าคำขอล่าสุดยังค้นเว็บได้จริงหรือไม่
-        // (เดิม client ฮาร์ดโค้ดเป็น true เสมอ แม้จะตกไปโหมดไม่ค้นหา)
-        searchGrounded: Boolean(data?.searchGrounded),
+        searchGrounded: true,
       };
     }
 
     return {
       success: false,
-      text:
-        data?.text ||
-        data?.message ||
-        data?.error ||
-        'เชื่อมต่อไม่สำเร็จ — กรุณาตรวจสอบ API Key แล้วลองใหม่',
+      text: data.text || 'เชื่อมต่อไม่สำเร็จ — กรุณาตรวจสอบ API Key',
     };
-  } catch {
-    // ห้าม mirrors ข้อความภายใน (เช่น "fetch failed") ออกหน้าจอ
+  } catch (error: unknown) {
+    const err = error as { message?: string };
     return {
       success: false,
-      text: 'ทดสอบไม่สำเร็จ — เชื่อมต่อเซิร์ฟเวอร์ของแอปไม่ได้ ลองใหม่อีกครั้ง',
+      text: `เชื่อมต่อไม่สำเร็จ: ${err?.message || 'Network error'}`,
     };
   }
 }
@@ -128,15 +121,8 @@ export async function fetchMarketSentimentScore(
 
     if (res.ok) {
       const data: MarketSentimentScore = await res.json();
-      const safeData: MarketSentimentScore = {
-        ...data,
-        safetyMargin:
-          typeof data.safetyMargin === 'number'
-            ? data.safetyMargin
-            : Math.max(5, Math.min(50, 100 - (data.score || 50))),
-      };
-      sentimentCache.set(cacheKey, { data: safeData, expiresAt: Date.now() + 120000 });
-      return safeData;
+      sentimentCache.set(cacheKey, { data, expiresAt: Date.now() + 120000 });
+      return data;
     }
   } catch (error) {
     console.warn('Server sentiment fetch warning, fallback to technical model:', error);
@@ -181,12 +167,6 @@ export async function analyzeMarketWithGemini(
 
     if (res.ok) {
       const data: AiAnalysisResult = await res.json();
-      if (data.sentiment) {
-        data.sentiment.safetyMargin =
-          typeof data.sentiment.safetyMargin === 'number'
-            ? data.sentiment.safetyMargin
-            : Math.max(5, Math.min(50, 100 - (data.sentiment.score || 50)));
-      }
       return data;
     }
   } catch (error) {

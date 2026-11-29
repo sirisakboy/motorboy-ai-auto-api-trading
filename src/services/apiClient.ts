@@ -6,30 +6,22 @@ import {
   NewsArticle,
   MarketHoursInfo,
   ChartData,
+  Sentiment,
   FlashDirection,
   BinanceTicker24h,
   BinanceKline,
+  RssItem,
   ThaiStock,
   ForeignStock,
 } from '../types';
 
-/**
- * รายชื่อสินทรัพย์ที่ติดตาม — **ไม่มีราคา/เปอร์เซ็นต์ตัวอย่าง**
- *
- * เดิมไฟล์นี้ฝังราคาปลอมไว้ (BTC 92,450 / SHIB 0.0000245) และถูกใช้เป็นค่าเริ่มต้น
- * ก่อนข้อมูลจริงจะมาถึง ทำให้เกิดบั๊กที่ผู้ใช้เห็น: การ์ดโชว์ราคาสด $71,692
- * แต่ SL/TP คำนวณจาก 92,450 → SL 90,364 สูงกว่าราคาเข้าในไม้ LONG
- *
- * กติกาใหม่: price = 0 แปลว่า "ยังไม่รู้ราคา" — UI ต้องรอข้อมูลจริงและไม่สร้างสัญญาณ
- * จนกว่าจะมีราคา (ดู isUsablePrice ใน generateRealSignals)
- */
 export const CRYPTO_INITIAL: CryptoCoin[] = [
-  { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', binanceSymbol: 'BTCUSDT', price: 0, change: 0, flash: 'NONE' },
-  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', binanceSymbol: 'ETHUSDT', price: 0, change: 0, flash: 'NONE' },
-  { id: 'solana', symbol: 'SOL', name: 'Solana', binanceSymbol: 'SOLUSDT', price: 0, change: 0, flash: 'NONE' },
-  { id: 'binancecoin', symbol: 'BNB', name: 'BNB', binanceSymbol: 'BNBUSDT', price: 0, change: 0, flash: 'NONE' },
-  { id: 'ripple', symbol: 'XRP', name: 'XRP', binanceSymbol: 'XRPUSDT', price: 0, change: 0, flash: 'NONE' },
-  { id: 'shiba-inu', symbol: 'SHIB', name: 'Shiba Inu', binanceSymbol: 'SHIBUSDT', price: 0, change: 0, flash: 'NONE' },
+  { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', binanceSymbol: 'BTCUSDT', price: 92450.0, change: 2.35, high: 93200.0, low: 90100.0, volume: 34500000.0, flash: 'NONE' },
+  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', binanceSymbol: 'ETHUSDT', price: 3420.5, change: 1.82, high: 3480.0, low: 3340.0, volume: 18200000.0, flash: 'NONE' },
+  { id: 'solana', symbol: 'SOL', name: 'Solana', binanceSymbol: 'SOLUSDT', price: 212.4, change: 4.15, high: 218.0, low: 202.0, volume: 8900000.0, flash: 'NONE' },
+  { id: 'binancecoin', symbol: 'BNB', name: 'BNB', binanceSymbol: 'BNBUSDT', price: 645.2, change: 0.95, high: 652.0, low: 638.0, volume: 4300000.0, flash: 'NONE' },
+  { id: 'ripple', symbol: 'XRP', name: 'XRP', binanceSymbol: 'XRPUSDT', price: 2.48, change: -1.20, high: 2.58, low: 2.42, volume: 12400000.0, flash: 'NONE' },
+  { id: 'shiba-inu', symbol: 'SHIB', name: 'Shiba Inu', binanceSymbol: 'SHIBUSDT', price: 0.0000245, change: 3.12, high: 0.0000260, low: 0.0000230, volume: 450000000.0, flash: 'NONE' },
 ];
 
 export const FOREX_PAIRS: string[] = [
@@ -41,30 +33,12 @@ export const FOREX_PAIRS: string[] = [
   'USD/CHF',
 ];
 
-/**
- * เวลาที่ข้อมูลตัวอย่าง (bundled snapshot) ถูกบันทึกไว้
- * ใช้ติดป้าย "ณ วันที่/เวลา" ทุกครั้งที่ยังไม่ได้ดึงข้อมูลสด
- * — ตัวเลขคงที่ต้องไม่ถูกนำเสนอเสมือนราคาปัจจุบัน
- */
-export const SEED_SNAPSHOT_AT = '2026-10-01T09:00:00.000Z';
-
-/** ติดธง "ไม่ใช่ข้อมูลสด" + เวลาอ้างอิงให้ข้อมูลตั้งต้นทุกก้อน */
-function stampSeedSnapshot<T extends { isLive?: boolean; updatedAt?: string }>(items: T[]): T[] {
-  return items.map((item) => ({
-    ...item,
-    isLive: false,
-    updatedAt: item.updatedAt ?? SEED_SNAPSHOT_AT,
-  }));
-}
-
-const STOCK_SYMBOLS_RAW: StockIndex[] = [
+export const STOCK_SYMBOLS: StockIndex[] = [
   { symbol: 'SET', name: 'SET Index', price: 1378.45, change: 0.42, status: 'CLOSED', schedule: 'SET Mon-Fri 10:00-12:30, 14:30-16:30 ICT', isLive: false },
   { symbol: 'NASDAQ', name: 'NASDAQ', price: 18942.10, change: 1.15, status: 'CLOSED', schedule: 'US Market 09:30-16:00 EST', isLive: false },
   { symbol: 'S&P500', name: 'S&P 500', price: 5983.25, change: 0.68, status: 'CLOSED', schedule: 'US Market 09:30-16:00 EST', isLive: false },
   { symbol: 'DJI', name: 'Dow Jones', price: 43729.80, change: -0.12, status: 'CLOSED', schedule: 'US Market 09:30-16:00 EST', isLive: false },
 ];
-
-export const STOCK_SYMBOLS: StockIndex[] = stampSeedSnapshot(STOCK_SYMBOLS_RAW);
 
 /** Yahoo Finance symbols for live index quotes. */
 const INDEX_YAHOO_MAP: Record<string, string> = {
@@ -135,35 +109,31 @@ export async function fetchStockIndices(prev: StockIndex[] = STOCK_SYMBOLS): Pro
   return prev.map((s) => ({ ...s, isLive: false }));
 }
 
-const THAI_STOCKS_RAW: ThaiStock[] = [
-  { symbol: 'AOT', name: 'ท่าอากาศยานไทย', nameEn: 'Airports of Thailand', sector: 'ท่องเที่ยว & การบิน', price: 62.50, change: 1.25, volume: 18500000, marketCap: '875,000', pe: 32.5, dividendYield: 1.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AOT.BK' },
-  { symbol: 'CPALL', name: 'ซีพีออลล์', nameEn: 'CP All', sector: 'ค้าปลีก', price: 58.75, change: 0.85, volume: 12300000, marketCap: '421,000', pe: 24.8, dividendYield: 2.1, yahooFinanceUrl: 'https://finance.yahoo.com/quote/CPALL.BK' },
-  { symbol: 'SCC', name: 'เอสซีจี', nameEn: 'Siam Cement', sector: 'วัสดุก่อสร้าง', price: 285.00, change: -0.52, volume: 3200000, marketCap: '405,000', pe: 15.2, dividendYield: 3.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/SCC.BK' },
-  { symbol: 'PTT', name: 'ปตท.', nameEn: 'PTT PCL', sector: 'พลังงาน', price: 34.25, change: 2.10, volume: 28700000, marketCap: '480,000', pe: 8.5, dividendYield: 5.2, yahooFinanceUrl: 'https://finance.yahoo.com/quote/PTT.BK' },
-  { symbol: 'DELTA', name: 'เดลต้า', nameEn: 'Delta Electronics', sector: 'อิเล็กทรอนิกส์', price: 128.50, change: 3.45, volume: 8900000, marketCap: '295,000', pe: 42.1, dividendYield: 0.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/DELTA.BK' },
-  { symbol: 'KBANK', name: 'กสิกรไทย', nameEn: 'Kasikornbank', sector: 'ธนาคาร', price: 142.00, change: 0.71, volume: 9800000, marketCap: '338,000', pe: 10.2, dividendYield: 4.5, yahooFinanceUrl: 'https://finance.yahoo.com/quote/KBANK.BK' },
-  { symbol: 'BH', name: 'บำรุงราษฎร์', nameEn: 'Bangkok Dusit Medical', sector: 'สาธารณสุข', price: 245.00, change: 1.65, volume: 5600000, marketCap: '315,000', pe: 28.3, dividendYield: 1.5, yahooFinanceUrl: 'https://finance.yahoo.com/quote/BH.BK' },
-  { symbol: 'ADVANC', name: 'แอดวานซ์', nameEn: 'Advanced Info Service', sector: 'สื่อสาร', price: 365.00, change: 0.55, volume: 4200000, marketCap: '335,000', pe: 22.1, dividendYield: 2.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/ADVANC.BK' },
-  { symbol: 'GULF', name: 'กัลฟ์', nameEn: 'Gulf Energy', sector: 'พลังงานไฟฟ้า', price: 48.50, change: 1.90, volume: 15200000, marketCap: '290,000', pe: 18.5, dividendYield: 2.2, yahooFinanceUrl: 'https://finance.yahoo.com/quote/GULF.BK' },
-  { symbol: 'TRUE', name: 'ทรู', nameEn: 'True Corporation', sector: 'สื่อสาร', price: 11.80, change: -0.84, volume: 32100000, marketCap: '168,000', pe: 45.2, dividendYield: 0.5, yahooFinanceUrl: 'https://finance.yahoo.com/quote/TRUE.BK' },
+export const THAI_STOCKS: ThaiStock[] = [
+  { symbol: 'AOT', name: 'ท่าอากาศยานไทย', nameEn: 'Airports of Thailand', sector: 'ท่องเที่ยว & การบิน', price: 62.50, change: 1.25, volume: 18500000, marketCap: '875,000', pe: 32.5, dividendYield: 1.8, googleFinanceUrl: 'https://www.google.com/finance/quote/AOT:SET' },
+  { symbol: 'CPALL', name: 'ซีพีออลล์', nameEn: 'CP All', sector: 'ค้าปลีก', price: 58.75, change: 0.85, volume: 12300000, marketCap: '421,000', pe: 24.8, dividendYield: 2.1, googleFinanceUrl: 'https://www.google.com/finance/quote/CPALL:SET' },
+  { symbol: 'SCC', name: 'เอสซีจี', nameEn: 'Siam Cement', sector: 'วัสดุก่อสร้าง', price: 285.00, change: -0.52, volume: 3200000, marketCap: '405,000', pe: 15.2, dividendYield: 3.8, googleFinanceUrl: 'https://www.google.com/finance/quote/SCC:SET' },
+  { symbol: 'PTT', name: 'ปตท.', nameEn: 'PTT PCL', sector: 'พลังงาน', price: 34.25, change: 2.10, volume: 28700000, marketCap: '480,000', pe: 8.5, dividendYield: 5.2, googleFinanceUrl: 'https://www.google.com/finance/quote/PTT:SET' },
+  { symbol: 'DELTA', name: 'เดลต้า', nameEn: 'Delta Electronics', sector: 'อิเล็กทรอนิกส์', price: 128.50, change: 3.45, volume: 8900000, marketCap: '295,000', pe: 42.1, dividendYield: 0.8, googleFinanceUrl: 'https://www.google.com/finance/quote/DELTA:SET' },
+  { symbol: 'KBANK', name: 'กสิกรไทย', nameEn: 'Kasikornbank', sector: 'ธนาคาร', price: 142.00, change: 0.71, volume: 9800000, marketCap: '338,000', pe: 10.2, dividendYield: 4.5, googleFinanceUrl: 'https://www.google.com/finance/quote/KBANK:SET' },
+  { symbol: 'BH', name: 'บำรุงราษฎร์', nameEn: 'Bangkok Dusit Medical', sector: 'สาธารณสุข', price: 245.00, change: 1.65, volume: 5600000, marketCap: '315,000', pe: 28.3, dividendYield: 1.5, googleFinanceUrl: 'https://www.google.com/finance/quote/BH:SET' },
+  { symbol: 'ADVANC', name: 'แอดวานซ์', nameEn: 'Advanced Info Service', sector: 'สื่อสาร', price: 365.00, change: 0.55, volume: 4200000, marketCap: '335,000', pe: 22.1, dividendYield: 2.8, googleFinanceUrl: 'https://www.google.com/finance/quote/ADVANC:SET' },
+  { symbol: 'GULF', name: 'กัลฟ์', nameEn: 'Gulf Energy', sector: 'พลังงานไฟฟ้า', price: 48.50, change: 1.90, volume: 15200000, marketCap: '290,000', pe: 18.5, dividendYield: 2.2, googleFinanceUrl: 'https://www.google.com/finance/quote/GULF:SET' },
+  { symbol: 'TRUE', name: 'ทรู', nameEn: 'True Corporation', sector: 'สื่อสาร', price: 11.80, change: -0.84, volume: 32100000, marketCap: '168,000', pe: 45.2, dividendYield: 0.5, googleFinanceUrl: 'https://www.google.com/finance/quote/TRUE:SET' },
 ];
 
-export const THAI_STOCKS: ThaiStock[] = stampSeedSnapshot(THAI_STOCKS_RAW);
-
-const FOREIGN_STOCKS_RAW: ForeignStock[] = [
-  { symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', price: 234.80, change: 1.52, volume: 52300000, marketCap: '3.62T', pe: 32.5, high52w: 244.50, low52w: 164.08, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AAPL' },
-  { symbol: 'NVDA', name: 'NVIDIA Corp', sector: 'Semiconductor', price: 142.65, change: 4.28, volume: 89200000, marketCap: '3.48T', pe: 62.8, high52w: 153.13, low52w: 75.61, yahooFinanceUrl: 'https://finance.yahoo.com/quote/NVDA' },
-  { symbol: 'TSLA', name: 'Tesla Inc.', sector: 'EV & Clean Energy', price: 412.50, change: -2.15, volume: 78500000, marketCap: '1.32T', pe: 115.2, high52w: 488.54, low52w: 138.80, yahooFinanceUrl: 'https://finance.yahoo.com/quote/TSLA' },
-  { symbol: 'GOOGL', name: 'Alphabet Inc.', sector: 'Technology', price: 192.30, change: 0.98, volume: 28100000, marketCap: '2.38T', pe: 24.8, high52w: 207.71, low52w: 147.22, yahooFinanceUrl: 'https://finance.yahoo.com/quote/GOOGL' },
-  { symbol: 'MSFT', name: 'Microsoft Corp', sector: 'Technology', price: 512.40, change: 1.22, volume: 22400000, marketCap: '3.81T', pe: 35.2, high52w: 527.35, low52w: 385.58, yahooFinanceUrl: 'https://finance.yahoo.com/quote/MSFT' },
-  { symbol: 'META', name: 'Meta Platforms', sector: 'Technology', price: 762.80, change: 2.45, volume: 18900000, marketCap: '1.93T', pe: 28.5, high52w: 780.20, low52w: 426.37, yahooFinanceUrl: 'https://finance.yahoo.com/quote/META' },
-  { symbol: 'AMZN', name: 'Amazon.com', sector: 'E-Commerce & Cloud', price: 228.50, change: 1.05, volume: 35600000, marketCap: '2.41T', pe: 42.1, high52w: 242.52, low52w: 161.02, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AMZN' },
-  { symbol: 'AVGO', name: 'Broadcom Inc.', sector: 'Semiconductor', price: 198.75, change: 3.18, volume: 31200000, marketCap: '932B', pe: 45.8, high52w: 251.88, low52w: 128.00, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AVGO' },
+export const FOREIGN_STOCKS: ForeignStock[] = [
+  { symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', price: 234.80, change: 1.52, volume: 52300000, marketCap: '3.62T', pe: 32.5, high52w: 244.50, low52w: 164.08, googleFinanceUrl: 'https://www.google.com/finance/quote/AAPL:NASDAQ' },
+  { symbol: 'NVDA', name: 'NVIDIA Corp', sector: 'Semiconductor', price: 142.65, change: 4.28, volume: 89200000, marketCap: '3.48T', pe: 62.8, high52w: 153.13, low52w: 75.61, googleFinanceUrl: 'https://www.google.com/finance/quote/NVDA:NASDAQ' },
+  { symbol: 'TSLA', name: 'Tesla Inc.', sector: 'EV & Clean Energy', price: 412.50, change: -2.15, volume: 78500000, marketCap: '1.32T', pe: 115.2, high52w: 488.54, low52w: 138.80, googleFinanceUrl: 'https://www.google.com/finance/quote/TSLA:NASDAQ' },
+  { symbol: 'GOOGL', name: 'Alphabet Inc.', sector: 'Technology', price: 192.30, change: 0.98, volume: 28100000, marketCap: '2.38T', pe: 24.8, high52w: 207.71, low52w: 147.22, googleFinanceUrl: 'https://www.google.com/finance/quote/GOOGL:NASDAQ' },
+  { symbol: 'MSFT', name: 'Microsoft Corp', sector: 'Technology', price: 512.40, change: 1.22, volume: 22400000, marketCap: '3.81T', pe: 35.2, high52w: 527.35, low52w: 385.58, googleFinanceUrl: 'https://www.google.com/finance/quote/MSFT:NASDAQ' },
+  { symbol: 'META', name: 'Meta Platforms', sector: 'Technology', price: 762.80, change: 2.45, volume: 18900000, marketCap: '1.93T', pe: 28.5, high52w: 780.20, low52w: 426.37, googleFinanceUrl: 'https://www.google.com/finance/quote/META:NASDAQ' },
+  { symbol: 'AMZN', name: 'Amazon.com', sector: 'E-Commerce & Cloud', price: 228.50, change: 1.05, volume: 35600000, marketCap: '2.41T', pe: 42.1, high52w: 242.52, low52w: 161.02, googleFinanceUrl: 'https://www.google.com/finance/quote/AMZN:NASDAQ' },
+  { symbol: 'AVGO', name: 'Broadcom Inc.', sector: 'Semiconductor', price: 198.75, change: 3.18, volume: 31200000, marketCap: '932B', pe: 45.8, high52w: 251.88, low52w: 128.00, googleFinanceUrl: 'https://www.google.com/finance/quote/AVGO:NASDAQ' },
 ];
 
-export const FOREIGN_STOCKS: ForeignStock[] = stampSeedSnapshot(FOREIGN_STOCKS_RAW);
-
-export const NEWS_SOURCES = [
+const NEWS_SOURCES = [
   { url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', name: 'CoinDesk', category: 'CRYPTO' as const },
   { url: 'https://cointelegraph.com/rss', name: 'Cointelegraph', category: 'CRYPTO' as const },
   { url: 'https://decrypt.co/feed', name: 'Decrypt', category: 'CRYPTO' as const },
@@ -199,25 +169,102 @@ interface FeedSource {
   category: NewsArticle['category'];
 }
 
-async function fetchServerRssArticles(category?: string): Promise<NewsArticle[]> {
-  try {
-    const query = category ? `?category=${encodeURIComponent(category)}` : '';
-    const res = await fetch(`/api/rss${query}`, { signal: AbortSignal.timeout(7000) });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { articles?: NewsArticle[] };
-    return Array.isArray(data?.articles) ? data.articles : [];
-  } catch {
-    return [];
+function generateArticleId(prefix: string, sourceName: string, idx: number, title: string): string {
+  const slug = sourceName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'src';
+  let hash = 0;
+  for (let i = 0; i < title.length; i++) {
+    hash = ((hash << 5) - hash + title.charCodeAt(i)) | 0;
   }
+  const hashStr = Math.abs(hash).toString(36);
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}-${slug}-${idx}-${hashStr}-${rand}`;
+}
+
+function mapRssItemToArticle(
+  source: FeedSource,
+  item: RssItem,
+  idx: number,
+  idPrefix: string
+): NewsArticle | null {
+  const title = (item.title || '').trim();
+  if (!title) return null;
+  const sentiment = analyzeSentiment(title);
+  return {
+    id: generateArticleId(idPrefix, source.name, idx, title),
+    title,
+    source: source.name,
+    time: formatTimeAgo(item.pubDate || ''),
+    url: item.link || source.url,
+    sentiment,
+    category: source.category,
+    impact: sentiment === 'NEUTRAL' ? 'MEDIUM' : 'HIGH',
+    summary: item.description ? item.description.replace(/<[^>]*>?/gm, '').slice(0, 160) + '...' : undefined,
+    isCurated: false,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+async function fetchViaRss2json(source: FeedSource, max: number): Promise<NewsArticle[]> {
+  const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(source.url)}`;
+  const res = await fetch(apiUrl, { signal: AbortSignal.timeout(6000) });
+  if (!res.ok) return [];
+  const data = await res.json();
+  if (data.status !== 'ok' || !Array.isArray(data.items)) return [];
+  const items = data.items as RssItem[];
+  return items
+    .slice(0, max)
+    .map((item, idx) => mapRssItemToArticle(source, item, idx, 'rss'))
+    .filter((a): a is NewsArticle => a !== null);
+}
+
+async function fetchViaProxyXml(source: FeedSource, max: number): Promise<NewsArticle[]> {
+  const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(source.url)}`;
+  const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) return [];
+  const xmlText = await res.text();
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+  const items = xmlDoc.querySelectorAll('item');
+  if (items.length === 0) return [];
+  const out: NewsArticle[] = [];
+  Array.from(items).slice(0, max).forEach((item, idx) => {
+    const mapped = mapRssItemToArticle(
+      source,
+      {
+        title: item.querySelector('title')?.textContent || '',
+        link: item.querySelector('link')?.textContent || '',
+        pubDate: item.querySelector('pubDate')?.textContent || '',
+        description: item.querySelector('description')?.textContent || '',
+      },
+      idx,
+      'rssxml'
+    );
+    if (mapped) out.push(mapped);
+  });
+  return out;
+}
+
+/**
+ * Fetch one RSS feed, racing rss2json API against direct-XML-via-proxy.
+ * First non-empty result wins — survives rss2json quotas and proxy outages.
+ */
+async function fetchFeedArticles(source: FeedSource, max = 3): Promise<NewsArticle[]> {
+  const [a, b] = await Promise.allSettled([
+    fetchViaRss2json(source, max),
+    fetchViaProxyXml(source, max),
+  ]);
+  if (a.status === 'fulfilled' && a.value.length > 0) return a.value;
+  if (b.status === 'fulfilled' && b.value.length > 0) return b.value;
+  return [];
 }
 
 async function fetchFeedGroup(sources: FeedSource[], perSource = 3): Promise<NewsArticle[]> {
-  const category = sources[0]?.category;
-  const all = await fetchServerRssArticles(category);
-  if (all.length === 0) return [];
-  const sourceNames = new Set(sources.map((s) => s.name));
-  const filtered = all.filter((a) => sourceNames.has(a.source));
-  return (filtered.length > 0 ? filtered : all).slice(0, sources.length * perSource);
+  const settled = await Promise.allSettled(sources.map((s) => fetchFeedArticles(s, perSource)));
+  const out: NewsArticle[] = [];
+  for (const r of settled) {
+    if (r.status === 'fulfilled') out.push(...r.value);
+  }
+  return out;
 }
 
 function getYahooWorldCuratedNews(): NewsArticle[] {
@@ -625,14 +672,66 @@ export async function fetchForexRates(prevRates: ForexPair[] = []): Promise<Fore
   if (prevRates.length > 0) {
     return prevRates.map((p) => ({ ...p, flash: 'NONE' as const, isLive: false }));
   }
-  return stampSeedSnapshot<ForexPair>([
+  return [
     { pair: 'EUR/USD', price: 1.0845, change: 0.12, flash: 'NONE', isLive: false },
     { pair: 'USD/JPY', price: 154.20, change: -0.25, flash: 'NONE', isLive: false },
     { pair: 'GBP/USD', price: 1.2980, change: 0.08, flash: 'NONE', isLive: false },
     { pair: 'USD/THB', price: 36.45, change: -0.15, flash: 'NONE', isLive: false },
     { pair: 'AUD/USD', price: 0.6550, change: 0.30, flash: 'NONE', isLive: false },
     { pair: 'USD/CHF', price: 0.8860, change: -0.05, flash: 'NONE', isLive: false },
-  ]);
+  ];
+}
+
+function analyzeSentiment(title: string): Sentiment {
+  const lower = title.toLowerCase();
+
+  // Negation detection - if these appear before sentiment words, flip the meaning
+  const negations = ['ไม่', 'ไม่ได้', 'ยังไม่', 'ยังไม่', 'ไม่มี', 'avoid', 'not', 'no ', 'never', 'without'];
+  const hasNegation = negations.some(n => lower.includes(n));
+
+  // Strong bullish keywords (higher weight)
+  const strongBullish = ['surge', 'soar', 'rally', 'breakout', 'ath', 'record high', 'pump', 'skyrocket', 'mooning',
+    'พุ่ง', 'ทะยาน', 'นิวไฮ', 'ทะลุ', 'แตกพีค', 'พีคใหม่', 'ดีดพุ่ง'];
+  // Moderate bullish keywords
+  const moderateBullish = ['inflow', 'gain', 'bull', 'up', 'high', 'boost', 'recovery', 'rally', 'positive', 'strong',
+    'บวก', 'ขึ้น', 'กำไร', 'ฟื้น', 'เติบโต', 'ซื้อสุทธิ', 'แกร่ง', 'สดใส', 'แรงหนุน', 'สะสม', 'หนุน', 'ดีดตัว', 'ฟื้นตัว', 'ปรับตัวขึ้น'];
+
+  // Strong bearish keywords
+  const strongBearish = ['crash', 'plummet', 'collapse', 'wipeout', 'dump', 'capitulation', 'bloodbath',
+    'วิกฤต', 'ถล่ม', 'ล่มสลาย', 'พังทลาย', 'น้ำตาถม'];
+  // Moderate bearish keywords
+  const moderateBearish = ['drop', 'loss', 'bear', 'fall', 'decline', 'down', 'cut', 'ban', 'hack', 'fear', 'sell',
+    'ลบ', 'ร่วง', 'ดิ่ง', 'ทรุด', 'ลดลง', 'เสี่ยง', 'กังวล', 'ชะลอตัว', 'ขายสุทธิ', 'หลุด', 'ผันผวน', 'หดตัว', 'ปรับตัวลง', 'อ่อนค่า'];
+
+  // Check strong keywords first (higher confidence)
+  if (strongBullish.some(w => lower.includes(w))) return hasNegation ? 'BEARISH' : 'BULLISH';
+  if (strongBearish.some(w => lower.includes(w))) return hasNegation ? 'BULLISH' : 'BEARISH';
+
+  // Then moderate keywords
+  const bullCount = moderateBullish.filter(w => lower.includes(w)).length;
+  const bearCount = moderateBearish.filter(w => lower.includes(w)).length;
+
+  if (bullCount > bearCount && bullCount >= 1) return hasNegation ? 'BEARISH' : 'BULLISH';
+  if (bearCount > bullCount && bearCount >= 1) return hasNegation ? 'BULLISH' : 'BEARISH';
+
+  return 'NEUTRAL';
+}
+
+function formatTimeAgo(dateStr: string): string {
+  try {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return 'เมื่อสักครู่';
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    const diffHr = Math.floor(diffMin / 60);
+
+    if (diffMin < 1) return 'เมื่อสักครู่';
+    if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
+    if (diffHr < 24) return `${diffHr} ชม.ที่แล้ว`;
+    return `${Math.floor(diffHr / 24)} วันที่แล้ว`;
+  } catch {
+    return 'เมื่อสักครู่';
+  }
 }
 
 /**
@@ -774,37 +873,123 @@ function getMitradeCuratedNews(): NewsArticle[] {
   ];
 }
 
+/**
+ * Fetch live news from Mitrade Insights via CORS proxy
+ */
+function parseMitradeHtml(html: string): NewsArticle[] {
+  const articles: NewsArticle[] = [];
+  const linkRegex = /href="(\/th\/insights\/(?:news\/live-news\/article-[^"]+|price-forecast[^"]+|more-analysis[^"]+|crypto[^"]+))"[^>]*>/g;
+  const titleRegex = /<h\d[^>]*class="[^"]*(?:title|heading)[^"]*"[^>]*>([^<]+)</i;
+  let linkMatch;
+  const seenPaths = new Set<string>();
+  let idx = 0;
+
+  while ((linkMatch = linkRegex.exec(html)) !== null && idx < 12) {
+    const path = linkMatch[1];
+    if (seenPaths.has(path)) continue;
+    seenPaths.add(path);
+
+    const startPos = Math.max(0, linkMatch.index - 50);
+    const endPos = Math.min(html.length, linkMatch.index + 500);
+    const chunk = html.substring(startPos, endPos);
+    const titleMatch = chunk.match(titleRegex) || chunk.match(/>([^<]{20,150})</);
+    const title = titleMatch ? titleMatch[1].trim() : '';
+    if (!title || title.length < 15) continue;
+
+    const sentiment = analyzeSentiment(title);
+    articles.push({
+      id: generateArticleId('mitrade-live', 'mitrade', idx, title),
+      title,
+      source: 'Mitrade Insights',
+      time: `${15 + idx * 10} นาทีที่แล้ว`,
+      url: `https://www.mitrade.com${path}`,
+      sentiment,
+      category: 'MITRADE',
+      impact: sentiment === 'NEUTRAL' ? 'MEDIUM' : 'HIGH',
+      summary: title.slice(0, 140) + '...',
+    });
+    idx++;
+  }
+
+  return articles;
+}
+
+async function fetchTextOk(url: string, timeoutMs = 8000): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchMitradeLiveNews(): Promise<NewsArticle[]> {
+  // Primary: CORS proxy HTML
+  const viaProxy = await fetchTextOk(
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(MITRADE_NEWS_URL)}`
+  );
+  if (viaProxy) {
+    const articles = parseMitradeHtml(viaProxy);
+    if (articles.length > 0) return articles;
+  }
+
+  // Secondary: Jina reader (different egress, returns markdown with links)
+  const viaJina = await fetchTextOk(`https://r.jina.ai/${MITRADE_NEWS_URL}`, 10000);
+  if (viaJina) {
+    const articles = parseMitradeHtml(viaJina);
+    if (articles.length > 0) return articles;
+  }
+
   return getMitradeCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: new Date().toISOString() }));
 }
 
 /**
- * Fetch real-time market and financial news via server-side Worker RSS cache (/api/rss, 10-min TTL)
- * with curated fallback pools when offline — zero client-side CORS proxy dependencies.
+ * Fetch real-time market and financial news from MSN Money, Yahoo World News, Mitrade, and Global Feeds
  */
 export async function fetchNews(): Promise<NewsArticle[]> {
   const articles: NewsArticle[] = [];
   const nowIso = new Date().toISOString();
 
+  // Curated fallback pool — tagged isCurated:true so UI can badge "ข้อมูลสำรอง".
+  // Shown only to fill gaps when live feeds fail, sorted AFTER live items.
   const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
   const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
   const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
 
-  // Single server-side Worker RSS request (fetches & caches all 10 global/Thai feeds for 10 mins)
-  const workerRssArticles = await fetchServerRssArticles();
-  if (workerRssArticles.length > 0) {
-    articles.push(
-      ...workerRssArticles.map((a) => ({
-        fetchedAt: nowIso,
-        isCurated: Boolean(a.isCurated),
-        ...a,
-      }))
-    );
+  // Fetch all live groups in parallel (crypto, yahoo, macro, thai, mitrade)
+  const yahooPromise = fetchYahooWorldNews();
+  const mitradeLivePromise = fetchMitradeLiveNews();
+  const cryptoPromise = fetchFeedGroup(NEWS_SOURCES, 2);
+  const macroPromise = fetchMacroNews();
+  const thaiPromise = fetchThaiNews();
+
+  const [yahooResults, mitradeResults, cryptoResults, macroResults, thaiResults] = await Promise.allSettled([
+    yahooPromise,
+    mitradeLivePromise,
+    cryptoPromise,
+    macroPromise,
+    thaiPromise,
+  ]);
+
+  if (yahooResults.status === 'fulfilled') {
+    articles.push(...yahooResults.value.map((a) => ({ fetchedAt: nowIso, isCurated: false, ...a })));
   } else {
     articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso })));
   }
 
-  articles.push(...mitradeNews);
+  if (mitradeResults.status === 'fulfilled' && mitradeResults.value.length > 0) {
+    articles.push(...mitradeResults.value.map((a) => ({ fetchedAt: nowIso, isCurated: false, ...a })));
+  } else {
+    // Live Mitrade failed → use curated pool as fallback only
+    articles.push(...mitradeNews);
+  }
+
+  for (const r of [cryptoResults, macroResults, thaiResults]) {
+    if (r.status === 'fulfilled') {
+      articles.push(...r.value);
+    }
+  }
 
   // If every live source failed, fill with MSN + project curated pool so UI is never empty
   const liveCount = articles.filter((a) => !a.isCurated).length;
@@ -1106,10 +1291,30 @@ function parseYahooCloses(data: unknown): number[] | null {
 async function fetchYahooCloses(symbol: string, range = '5y'): Promise<number[] | null> {
   const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=${range}`;
 
-  // Server-side Cloudflare Worker / Vite proxy /api/yahoo (no external CORS proxies)
+  // 1) Try internal Vite dev proxy /api/yahoo (no CORS, direct server-side fetch)
   const localData = await fetchJsonOk(`/api/yahoo${path}`, 6000);
   const localCloses = localData ? parseYahooCloses(localData) : null;
   if (localCloses && localCloses.length > 5) return localCloses;
+
+  // 2) Direct query1 / query2 hosts (for node / server environments)
+  for (const host of ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com']) {
+    const data = await fetchJsonOk(`${host}${path}`, 6000);
+    const closes = data ? parseYahooCloses(data) : null;
+    if (closes && closes.length > 5) return closes;
+  }
+
+  // 3) CORS proxy mirrors as fallback
+  const yahooUrl = `https://query1.finance.yahoo.com${path}`;
+  const proxies = [
+    `https://corsproxy.io/?url=${encodeURIComponent(yahooUrl)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(yahooUrl)}`,
+  ];
+  for (const proxyUrl of proxies) {
+    const proxied = await fetchJsonOk(proxyUrl, 6000);
+    const closes = proxied ? parseYahooCloses(proxied) : null;
+    if (closes && closes.length > 5) return closes;
+  }
 
   return null;
 }
@@ -1137,25 +1342,19 @@ async function fetchFrankfurterSeries(pair: string): Promise<number[] | null> {
 }
 
 /**
- * ราคาที่ใช้สร้างสัญญาณต้องเป็นค่าจริงเท่านั้น (>0 และ finite)
- *
- * บั๊กเดิม: ถ้าราคายังไม่มา generator จะแทนด้วยราคาสมมติ (BTC 92,500 / SHIB 0.0000245)
- * ทำให้การ์ดแสดง "ราคาจริง $71,361" แต่ SL/TP คำนวณจาก 92,500 → SL 90,364 สูงกว่าราคาเข้า
- * ทั้งที่สัญญาณเป็น LONG = ข้อมูลที่ดูน่าเชื่อถือแต่ผิด
- * ทางแก้: ไม่มีราคา = ไม่มีสัญญาณ (ดีกว่าแสดงแผนที่ใช้ไม่ได้)
- */
-function isUsablePrice(price: unknown): price is number {
-  return typeof price === 'number' && Number.isFinite(price) && price > 0;
-}
-
-/**
  * Generate real-time trading signals with technical levels, SL/TP and AI similarity
- * (ข้ามสินทรัพย์ที่ยังไม่มีราคาจริง — ไม่แต่งตัวเลขขึ้นมาเอง)
  */
 export function generateRealSignals(coins: CryptoCoin[]): TradingSignal[] {
-  return coins.filter((coin) => isUsablePrice(coin.price)).map((coin, idx) => {
+  return coins.map((coin, idx) => {
     const isLong = coin.change >= 0;
-    const p = coin.price;
+    const p = coin.price > 0 ? coin.price : (
+      coin.symbol === 'BTC' ? 92500.0 :
+      coin.symbol === 'ETH' ? 3450.0 :
+      coin.symbol === 'SOL' ? 210.0 :
+      coin.symbol === 'BNB' ? 640.0 :
+      coin.symbol === 'XRP' ? 2.45 :
+      coin.symbol === 'SHIB' ? 0.0000245 : 100.0
+    );
 
     const momentumVol = Math.abs(coin.change) / 100.0;
     // Adaptive risk levels scaled by 24h volatility (clamped 2%-20% of price)
@@ -1216,9 +1415,9 @@ export function generateRealSignals(coins: CryptoCoin[]): TradingSignal[] {
  * technical levels (Support & Resistance), central bank drivers, and AI similarity.
  */
 export function generateForexSignals(forexRates: ForexPair[]): TradingSignal[] {
-  return forexRates.filter((f) => isUsablePrice(f.price)).map((f, idx) => {
+  return forexRates.map((f, idx) => {
     const isLong = f.change >= 0;
-    const p = f.price;
+    const p = f.price > 0 ? f.price : 1.0;
     const [base, quote] = f.pair.split('/');
 
     // Realistic Forex Pip Variations (e.g. 40-70 pips SL, 90-150 pips TP)
@@ -1336,16 +1535,45 @@ async function fetchJsonOk(url: string, timeoutMs = 7000): Promise<unknown | nul
 }
 
 /**
- * Fetch single-symbol quote via same-origin /api/yahoo Worker proxy (cached on Cloudflare Edge).
+ * Fetch single-symbol quote via Yahoo Finance v8 chart API.
+ * Uses /api/yahoo (Vite reverse proxy) for same-origin speed, then direct query hosts, then CORS proxies.
  */
 async function fetchYahooChartMeta(symbol: string): Promise<YahooChartMeta | null> {
   const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
+
+  // 1) Internal Vite proxy /api/yahoo
   const localData = await fetchJsonOk(`/api/yahoo${path}`, 5000);
-  return localData ? parseYahooMeta(localData) : null;
+  const localMeta = localData ? parseYahooMeta(localData) : null;
+  if (localMeta) return localMeta;
+
+  // 2) Direct query1 / query2 hosts
+  for (const host of ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com']) {
+    const data = await fetchJsonOk(`${host}${path}`, 5000);
+    const meta = data ? parseYahooMeta(data) : null;
+    if (meta) return meta;
+  }
+
+  // 3) CORS proxy mirrors
+  return await fetchYahooChartMetaViaProxy(symbol);
 }
 
+/**
+ * Same quote via public CORS proxies when direct hosts fail or CORS applies.
+ */
 async function fetchYahooChartMetaViaProxy(symbol: string): Promise<YahooChartMeta | null> {
-  return fetchYahooChartMeta(symbol);
+  const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
+  const target = `https://query1.finance.yahoo.com${path}`;
+  const proxies = [
+    `https://corsproxy.io/?url=${encodeURIComponent(target)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}`,
+  ];
+  for (const pUrl of proxies) {
+    const data = await fetchJsonOk(pUrl, 6000);
+    const meta = data ? parseYahooMeta(data) : null;
+    if (meta) return meta;
+  }
+  return null;
 }
 
 function calcChangePercent(price: number, prevClose?: number): number | null {
@@ -1434,7 +1662,7 @@ export async function fetchForeignStockPrices(prev: ForeignStock[] = FOREIGN_STO
  * Generate trading signals for Thai stocks
  */
 export function generateThaiStockSignals(stocks: ThaiStock[]): TradingSignal[] {
-  return stocks.filter((stock) => isUsablePrice(stock.price)).map((stock, idx) => {
+  return stocks.map((stock, idx) => {
     const isLong = stock.change >= 0;
     const p = stock.price;
 
@@ -1484,7 +1712,7 @@ export function generateThaiStockSignals(stocks: ThaiStock[]): TradingSignal[] {
  * Generate trading signals for Foreign stocks
  */
 export function generateForeignStockSignals(stocks: ForeignStock[]): TradingSignal[] {
-  return stocks.filter((stock) => isUsablePrice(stock.price)).map((stock, idx) => {
+  return stocks.map((stock, idx) => {
     const isLong = stock.change >= 0;
     const p = stock.price;
 

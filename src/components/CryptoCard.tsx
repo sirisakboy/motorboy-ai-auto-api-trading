@@ -1,11 +1,6 @@
 import React from 'react';
 import { Star } from 'lucide-react';
 import { TradingSignal, CryptoCoin } from '../types';
-import {
-  formatCryptoPrice,
-  validateTradingSignal,
-  INCONSISTENT_SIGNAL_LABEL,
-} from '../utils';
 
 interface CryptoCardProps {
   signal: TradingSignal;
@@ -27,29 +22,25 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
   onSelect,
 }) => {
   const isLong = signal.type === 'LONG';
-  const priceMode = useThb ? 'THB' : 'USD';
+  const isForex = signal.symbol.includes('/');
+  const decimals = isForex && signal.price < 100 ? 4 : 2;
+  const multiplier = useThb ? usdThbRate : 1;
+  const currencyPrefix = useThb ? '฿' : '$';
 
-  // ทศนิยมแบบไดนามิก: SHIB (< 0.01) ต้องเห็น 8 ตำแหน่ง ไม่ใช่ $0.00
-  const displayPrice = formatCryptoPrice({
-    price: coin?.price ?? signal.price,
-    mode: priceMode,
-    usdThbRate,
+  const displayPrice = ((coin?.price || signal.price) * multiplier).toLocaleString(undefined, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   });
 
-  // ตรวจกับ "ราคาที่การ์ดแสดงจริง" (coin.price) ไม่ใช่ราคาตอนสร้างสัญญาณ:
-  // ถาราคาเปลี่ยนหลังสร้างสัญญาณ SL/TP เดิมอาจอยู่ผิดฝั่งไปแล้ว
-  const referencePrice = coin?.price ?? signal.price;
-
-  // SL/TP ที่อยู่ผิดฝั่งของราคา = ข้อมูลเสีย ห้ามแสดงเป็นตัวเลขปกติ
-  const validation = validateTradingSignal({
-    type: signal.type,
-    price: referencePrice,
-    sl: signal.sl,
-    tp: signal.tp,
+  const displaySl = (signal.sl * multiplier).toLocaleString(undefined, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   });
 
-  const displaySl = formatCryptoPrice({ price: signal.sl, mode: priceMode, usdThbRate });
-  const displayTp = formatCryptoPrice({ price: signal.tp, mode: priceMode, usdThbRate });
+  const displayTp = (signal.tp * multiplier).toLocaleString(undefined, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
 
   const currentChange = coin?.change ?? signal.change;
   const isPositive = currentChange >= 0;
@@ -57,21 +48,21 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
   // Flash styling
   const flashBg =
     coin?.flash === 'UP'
-      ? 'bg-[#7EE0B5]/20'
+      ? 'bg-[#22C55E]/20'
       : coin?.flash === 'DOWN'
-      ? 'bg-[#FFB86B]/20'
-      : 'bg-[#141725]';
+      ? 'bg-[#f9df7b]/20'
+      : 'bg-[#1A1D29]';
 
   return (
     <div
       onClick={onSelect}
-      className={`w-full rounded-[18px] ${flashBg} border border-white/[0.07] p-4 transition-colors duration-400 cursor-pointer hover:border-[#7C6CFF]/50 active:scale-[0.99]`}
+      className={`w-full rounded-[18px] ${flashBg} border border-[#252A3A] p-4 transition-colors duration-400 cursor-pointer hover:border-[#7C6CFF]/50 active:scale-[0.99]`}
       data-testid={`signal_card_${signal.symbol.toLowerCase()}`}
     >
       {/* Header Row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-[#0F1117] border border-white/[0.07] flex items-center justify-center text-xs font-bold text-[#A89FFF]">
+          <div className="w-9 h-9 rounded-full bg-[#0F1117] border border-[#252A3A] flex items-center justify-center text-xs font-bold text-[#A5B4FC]">
             {signal.symbol.slice(0, 3)}
           </div>
           <div className="min-w-0">
@@ -79,11 +70,11 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
               <span className="font-bold text-white text-base leading-tight truncate">
                 {signal.symbol}
               </span>
-              <span className="text-[#A7A4B8] text-xs shrink-0">
+              <span className="text-[#9CA3AF] text-xs shrink-0">
                 {signal.base}/{signal.quote}
               </span>
             </div>
-            <p className="text-[#A7A4B8] text-[11px] leading-tight mt-0.5 truncate">
+            <p className="text-[#6B7280] text-[11px] leading-tight mt-0.5 truncate">
               {signal.sources.join(' • ')}
             </p>
           </div>
@@ -96,7 +87,7 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
               e.stopPropagation();
               onToggleWatchlist(signal.symbol);
             }}
-            className="p-2 text-[#A7A4B8] hover:text-[#7C6CFF] transition-colors rounded-full"
+            className="p-2 text-[#6B7280] hover:text-[#7C6CFF] transition-colors rounded-full"
             aria-label="Toggle Watchlist"
             data-testid={`watchlist_btn_${signal.symbol}`}
           >
@@ -104,7 +95,7 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
               className={`w-5 h-5 ${
                 isWatchlisted
                   ? 'fill-[#7C6CFF] text-[#7C6CFF]'
-                  : 'text-[#A7A4B8]'
+                  : 'text-[#6B7280]'
               }`}
             />
           </button>
@@ -112,8 +103,8 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
           <span
             className={`px-2 py-0.5 rounded-xl text-xs font-bold border ${
               isLong
-                ? 'bg-[#7EE0B5]/15 border-[#7EE0B5]/40 text-[#7EE0B5]'
-                : 'bg-[#FFB86B]/15 border-[#FFB86B]/40 text-[#FFB86B]'
+                ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#4ADE80]'
+                : 'bg-[#f9df7b]/15 border-[#f9df7b]/40 text-[#f9df7b]'
             }`}
           >
             {signal.type}
@@ -123,7 +114,7 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
 
       {/* Timeframe & Confidence */}
       <div className="mt-2.5">
-        <span className="text-xs font-medium text-[#A89FFF]">
+        <span className="text-xs font-medium text-[#A5B4FC]">
           {signal.timeframe} • {signal.probability}% มั่นใจ
         </span>
       </div>
@@ -131,11 +122,11 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
       {/* Price & Change */}
       <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="text-white text-[22px] font-black tracking-tight">
-          {displayPrice}
+          {currencyPrefix}{displayPrice}
         </span>
         <span
           className={`text-base font-extrabold ${
-            isPositive ? 'text-[#7EE0B5]' : 'text-[#FFB86B]'
+            isPositive ? 'text-[#22C55E]' : 'text-[#f9df7b]'
           }`}
         >
           {isPositive ? '+' : ''}{currentChange.toFixed(2)}%
@@ -144,10 +135,10 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
 
       {/* Status & Reason Pill */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <div className="bg-[#0F1117] border border-white/[0.07] rounded-lg px-2 py-1 text-[11px] text-[#A7A4B8]">
+        <div className="bg-[#0F1117] border border-[#252A3A] rounded-lg px-2 py-1 text-[11px] text-[#9CA3AF]">
           {signal.statusText}
         </div>
-        <div className="bg-[#A89FFF]/15 border border-[#A89FFF]/30 rounded-lg px-2 py-1 text-[11px] text-[#A89FFF]">
+        <div className="bg-[#6366F1]/15 border border-[#6366F1]/30 rounded-lg px-2 py-1 text-[11px] text-[#A5B4FC]">
           {signal.reason} • {signal.etfFlow}
         </div>
       </div>
@@ -155,20 +146,12 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
       {/* SL & TP Quick view + trigger */}
       <div className="mt-3 flex flex-wrap items-center justify-between text-xs gap-2">
         <div className="flex items-center space-x-3">
-          {validation.valid ? (
-            <>
-              <span className="font-semibold text-[#FFB86B]">SL: {displaySl}</span>
-              <span className="font-semibold text-[#7EE0B5]">TP: {displayTp}</span>
-            </>
-          ) : (
-            <span
-              className="font-semibold text-[#FFB86B]"
-              title={validation.detail}
-              data-testid={`signal_inconsistent_${signal.symbol.toLowerCase()}`}
-            >
-              {INCONSISTENT_SIGNAL_LABEL}
-            </span>
-          )}
+          <span className="font-semibold text-[#f9df7b]">
+            SL: {currencyPrefix}{displaySl}
+          </span>
+          <span className="font-semibold text-[#22C55E]">
+            TP: {currencyPrefix}{displayTp}
+          </span>
         </div>
         <span className="font-bold text-[#7C6CFF] hover:underline shrink-0">
           ดูโบ๊ะแตกเพิ่มเติม →
@@ -176,18 +159,18 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
       </div>
 
       {/* Tags & AI Similarity */}
-      <div className="mt-2 pt-2 border-t border-white/[0.07]/50 flex items-center justify-between text-[11px]">
+      <div className="mt-2 pt-2 border-t border-[#252A3A]/50 flex items-center justify-between text-[11px]">
         <div className="flex items-center space-x-1">
           {signal.tags.map((tag) => (
             <span
               key={tag}
-              className="bg-[#222640] text-[#A7A4B8] rounded px-1.5 py-0.5 text-[10px]"
+              className="bg-[#252A3A] text-[#9CA3AF] rounded px-1.5 py-0.5 text-[10px]"
             >
               {tag}
             </span>
           ))}
         </div>
-        <span className="font-medium text-[#A89FFF]">
+        <span className="font-medium text-[#A5B4FC]">
           Momentum {signal.similarity}%
         </span>
       </div>

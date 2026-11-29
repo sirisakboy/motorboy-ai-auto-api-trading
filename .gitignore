@@ -20,23 +20,3 @@ Thumbs.db
 
 # Logs
 *.log
-
-# Connector downloads & backend market archives
-google_drive/
-.data/
-
-
-# Local secrets — never commit
-.env
-.env.local
-.env.*.local
-.dev.vars
-
-# Cloudflare Wrangler build/state
-.wrangler/
-
-# Python (motorboy_production / motorboy_lab)
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.venv/

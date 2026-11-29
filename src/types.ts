@@ -72,7 +72,7 @@ export interface ThaiStock {
   flash?: FlashDirection;
   isLive?: boolean;
   updatedAt?: string;
-  yahooFinanceUrl?: string;
+  googleFinanceUrl?: string;
 }
 
 export interface ForeignStock {
@@ -89,7 +89,7 @@ export interface ForeignStock {
   flash?: FlashDirection;
   isLive?: boolean;
   updatedAt?: string;
-  yahooFinanceUrl?: string;
+  googleFinanceUrl?: string;
 }
 
 export interface TradingSignal {
@@ -184,7 +184,7 @@ export interface LongTermProjectAnalysis {
   strategicRisk: string;
   investmentHorizon: string;
   strategyAdvice: string;
-  source: 'GEMINI_AI' | 'FUNDAMENTAL_QUANT';
+  source: 'POOLSIDE_AI' | 'FUNDAMENTAL_QUANT';
   timestamp: string;
 }
 
@@ -213,8 +213,7 @@ export interface TradingHistoryEntry {
     | 'PRICE_ALERT'
     | 'NEWS_ANALYSIS'
     | 'AUTO_MARKET_IMPACT'
-    | 'LONG_TERM_PROJECT'
-    | 'PORTFOLIO_REBALANCE';
+    | 'LONG_TERM_PROJECT';
   symbol: string;
   action: 'LONG' | 'SHORT' | 'ALERT' | 'NEUTRAL' | 'BUY' | 'SELL' | 'HOLD';
   price: number;
@@ -223,44 +222,6 @@ export interface TradingHistoryEntry {
   sl?: number;
   tp?: number;
   timestamp: string;
-}
-
-export interface PortfolioRebalanceAsset {
-  id: string;
-  symbol: string;
-  name: string;
-  currentUnits: number;
-  currentPrice: number;
-  targetPct: number;
-  category?: 'CRYPTO' | 'STOCK' | 'FOREX' | 'CASH';
-}
-
-export interface PortfolioRebalanceItemResult {
-  asset: PortfolioRebalanceAsset;
-  currentValue: number;
-  currentPct: number;
-  targetValue: number;
-  targetUnits: number;
-  driftPct: number;
-  deltaValue: number; // positive = BUY, negative = SELL
-  deltaUnits: number;
-  action: 'BUY' | 'SELL' | 'HOLD';
-}
-
-export interface PortfolioRebalancePlan {
-  totalCurrentValue: number;
-  effectiveTotalValue: number;
-  cashAdjustment: number;
-  totalTargetPct: number;
-  isBalanced: boolean;
-  items: PortfolioRebalanceItemResult[];
-  ordersToExecute: {
-    symbol: string;
-    action: 'BUY' | 'SELL';
-    amountValue: number;
-    amountUnits: number;
-    targetPct: number;
-  }[];
 }
 
 export interface HolisticMarketAdvice {
@@ -275,7 +236,7 @@ export interface HolisticMarketAdvice {
   bearishSignalsCount: number;
   bullishNewsCount: number;
   bearishNewsCount: number;
-  source: 'GEMINI_AI' | 'TECHNICAL_QUANT';
+  source: 'POOLSIDE_AI' | 'TECHNICAL_QUANT';
   timestamp: string;
 }
 
@@ -297,27 +258,7 @@ export interface UserSettingsProfile {
   updatedAt: string;
 }
 
-/** Unified chat message stored in local browser storage. */
-/**
- * Metadata that turns a chat bubble into a transparent AI answer
- * (Brand Book v2.0 §09): what it looked at, why it said it, which voice it used.
- * Optional so messages stored before this upgrade still load.
- */
-export interface ChatMessageMeta {
-  /** โทนเสียงที่ใช้ตอบ */
-  tone?: 'friend' | 'coach' | 'expert';
-  /** "ดูจาก: …" — แหล่งข้อมูลที่ใช้จริง */
-  sources?: string[];
-  /** เหตุผล 3 ข้อ (ดึงจากคำตอบ) */
-  reasons?: string[];
-  /** llm = Gemini, quant = เครื่องคำนวณในเครื่อง */
-  depth?: 'llm' | 'quant';
-  /** ข้อความนี้สตรีมมาทีละคำหรือไม่ */
-  streamed?: boolean;
-  /** เวลาตอบ หน่วยมิลลิวินาที */
-  latencyMs?: number;
-}
-
+/** Unified realtime chat message (Firestore `chatRooms/{roomId}/messages`). */
 export interface ChatMessage {
   id: string;
   uid: string;
@@ -325,7 +266,6 @@ export interface ChatMessage {
   photoURL?: string | null;
   text: string;
   createdAt: string;
-  meta?: ChatMessageMeta;
 }
 
 /* ========================================================================
@@ -418,20 +358,6 @@ export interface NewsAnalysisResult {
 /** Drawdown Monitor & Peak-to-Trough Analytics Types */
 export type DrawdownRiskStatus = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'EXTREME';
 
-/**
- * จุดอ้างอิงที่ใช้คำนวณ drawdown — ต้องเป็นข้อมูลจริงเท่านั้น
- * CUSTOM = จุดสูงสุด/ต้นทุนที่ผู้ใช้บันทึกเอง · API_52W = 52-week high จากผู้ให้บริการข้อมูล
- * NONE = ยังไม่มีจุดอ้างอิง (ห้ามแต่งตัวเลขขึ้นมาเอง)
- */
-/**
- * ที่มาของจุดพีคที่ใช้คำนวณ drawdown
- * - CUSTOM: ผู้ใช้ตั้งเอง (ชนะเสมอ)
- * - API_52W: จุดสูงสุด 52 สัปดาห์จากผู้ให้บริการข้อมูล
- * - AI_AUTO: AI เก็บ high-water mark จากราคาสดที่แอปเห็น (เรียลไทม์)
- * - NONE: ยังไม่มีจุดอ้างอิงจริง (ไม่นับ ไม่แจ้งเตือน)
- */
-export type DrawdownReferenceSource = 'CUSTOM' | 'API_52W' | 'AI_AUTO' | 'NONE';
-
 export interface DrawdownAsset {
   id: string;
   symbol: string;
@@ -439,8 +365,6 @@ export interface DrawdownAsset {
   category: 'CRYPTO' | 'THAI_STOCK' | 'FOREIGN_STOCK' | 'FOREX';
   currentPrice: number;
   peakPrice: number;
-  /** ที่มาของ peakPrice — 'NONE' แปลว่ายังติดตามไม่ได้ (แสดง 0% ไม่ใช่ค่าสมมติ) */
-  referenceSource?: DrawdownReferenceSource;
   troughPrice: number;
   currentDrawdownPct: number;
   maxDrawdownPct: number;
@@ -470,42 +394,4 @@ export interface PortfolioDrawdownSummary {
   avgDrawdownPct: number;
   portfolioStatus: DrawdownRiskStatus;
   recommendedActionTh: string;
-}
-
-/* ========================================================================
- * Cloudflare Workers AI + Primary Main AI Double-Check & D1 RSS Types
- * ======================================================================== */
-
-export type CloudflareAiStatus =
-  | 'OK'
-  | 'QUOTA_EXCEEDED'
-  | 'FALLBACK_MAIN_ONLY'
-  | 'ERROR';
-
-export interface DoubleCheckAnalysisRecord {
-  id: number | string;
-  rssItemId?: number | null;
-  rssSource: string;
-  rssUrl?: string;
-  headline: string;
-  cfAiModel: string;
-  cfAiResult: string;
-  cfAiStatus: CloudflareAiStatus;
-  mainAiModel: string;
-  mainAiVerdict: string;
-  mainAiSummary: string;
-  correctionsTh?: string;
-  sentiment: Sentiment;
-  confidenceScore: number;
-  timestamp: string;
-}
-
-export interface RssFeedRecord {
-  id?: number;
-  name: string;
-  url: string;
-  category: NewsArticle['category'];
-  isEnabled?: boolean;
-  lastFetchedAt?: string | null;
-  lastStatus?: number | null;
 }
