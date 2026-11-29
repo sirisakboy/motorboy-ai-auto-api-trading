@@ -10,9 +10,15 @@ import {
   INCONSISTENT_SIGNAL_LABEL,
 } from '../utils';
 import { CryptoCard } from '../components/CryptoCard';
+import { ThaiStockCard } from '../components/ThaiStockCard';
+import { ForeignStockCard } from '../components/ForeignStockCard';
+import {
+  buildMomentumSparklinePoints,
+  getMomentumDirection,
+} from '../components/MomentumSparkline';
 import { SystemHealthPanel } from '../components/SystemHealthPanel';
 import { SignalDetailModal } from '../components/SignalDetailModal';
-import type { TradingSignal, ApiStatusState } from '../types';
+import type { TradingSignal, ApiStatusState, ThaiStock, ForeignStock } from '../types';
 
 afterEach(() => {
   cleanup();
@@ -225,3 +231,126 @@ describe('SignalDetailModal — inconsistent signal', () => {
     );
   });
 });
+
+describe('Asset cards — mini-sparkline & directional momentum indicators', () => {
+  const noop = () => {};
+
+  it('computes direction and monotonic endpoint slope from percentage change', () => {
+    expect(getMomentumDirection(2.5)).toBe('UP');
+    expect(getMomentumDirection(-1.8)).toBe('DOWN');
+    expect(getMomentumDirection(0)).toBe('FLAT');
+
+    const upPts = buildMomentumSparklinePoints({ change: 3.4, symbol: 'BTC' });
+    expect(upPts).toHaveLength(7);
+    expect(upPts[upPts.length - 1]).toBeGreaterThan(upPts[0]);
+
+    const downPts = buildMomentumSparklinePoints({ change: -3.4, symbol: 'BTC' });
+    expect(downPts[downPts.length - 1]).toBeLessThan(downPts[0]);
+
+    const flatPts = buildMomentumSparklinePoints({ change: 0, symbol: 'BTC' });
+    expect(flatPts.every((v) => v === 0.5)).toBe(true);
+  });
+
+  it('renders mini-sparkline and directional icon on CryptoCard for UP and DOWN changes', () => {
+    const { rerender } = render(
+      <CryptoCard
+        signal={makeSignal({ symbol: 'BTC', change: 4.2 })}
+        isWatchlisted={false}
+        useThb={false}
+        onToggleWatchlist={noop}
+        onSelect={noop}
+      />
+    );
+    expect(screen.getByTestId('momentum-sparkline-btc').getAttribute('data-direction')).toBe('UP');
+    expect(screen.getByTestId('momentum-icon-btc').getAttribute('data-direction')).toBe('UP');
+
+    rerender(
+      <CryptoCard
+        signal={makeSignal({ symbol: 'BTC', change: -2.75 })}
+        isWatchlisted={false}
+        useThb={false}
+        onToggleWatchlist={noop}
+        onSelect={noop}
+      />
+    );
+    expect(screen.getByTestId('momentum-sparkline-btc').getAttribute('data-direction')).toBe('DOWN');
+    expect(screen.getByTestId('momentum-icon-btc').getAttribute('data-direction')).toBe('DOWN');
+  });
+
+  it('renders mini-sparkline and directional icon on ThaiStockCard', () => {
+    const ptt: ThaiStock = {
+      symbol: 'PTT',
+      name: 'ปตท.',
+      nameEn: 'PTT Public Company Limited',
+      sector: 'Energy',
+      price: 33.5,
+      change: -1.47,
+      volume: 45_200_000,
+      pe: 10.2,
+      dividendYield: 5.8,
+      marketCap: '956B',
+      isLive: true,
+    };
+
+    const { rerender } = render(
+      <ThaiStockCard
+        stock={ptt}
+        isWatchlisted={false}
+        onToggleWatchlist={noop}
+        onSelect={noop}
+      />
+    );
+    expect(screen.getByTestId('momentum-sparkline-ptt').getAttribute('data-direction')).toBe('DOWN');
+    expect(screen.getByTestId('momentum-icon-ptt').getAttribute('data-direction')).toBe('DOWN');
+
+    rerender(
+      <ThaiStockCard
+        stock={{ ...ptt, change: 2.15 }}
+        isWatchlisted={false}
+        onToggleWatchlist={noop}
+        onSelect={noop}
+      />
+    );
+    expect(screen.getByTestId('momentum-sparkline-ptt').getAttribute('data-direction')).toBe('UP');
+    expect(screen.getByTestId('momentum-icon-ptt').getAttribute('data-direction')).toBe('UP');
+  });
+
+  it('renders mini-sparkline and directional icon on ForeignStockCard including FLAT 0%', () => {
+    const nvda: ForeignStock = {
+      symbol: 'NVDA',
+      name: 'NVIDIA Corporation',
+      sector: 'Semiconductors',
+      price: 138.4,
+      change: 3.12,
+      volume: 52_000_000,
+      pe: 48.5,
+      marketCap: '$3.4T',
+      high52w: 152,
+      low52w: 75,
+      isLive: true,
+    };
+
+    const { rerender } = render(
+      <ForeignStockCard
+        stock={nvda}
+        isWatchlisted={false}
+        onToggleWatchlist={noop}
+        onSelect={noop}
+      />
+    );
+    expect(screen.getByTestId('momentum-sparkline-nvda').getAttribute('data-direction')).toBe('UP');
+    expect(screen.getByTestId('momentum-icon-nvda').getAttribute('data-direction')).toBe('UP');
+
+    rerender(
+      <ForeignStockCard
+        stock={{ ...nvda, change: 0 }}
+        isWatchlisted={false}
+        onToggleWatchlist={noop}
+        onSelect={noop}
+      />
+    );
+    expect(screen.getByTestId('momentum-sparkline-nvda').getAttribute('data-direction')).toBe('FLAT');
+    expect(screen.getByTestId('momentum-icon-nvda').getAttribute('data-direction')).toBe('FLAT');
+  });
+});
+

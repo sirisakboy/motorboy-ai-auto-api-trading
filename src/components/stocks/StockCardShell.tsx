@@ -1,6 +1,11 @@
 import React from 'react';
-import { Star, TrendingDown, TrendingUp } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { formatPercent, formatAsOf, formatAsOfLabel } from '../../utils';
+import {
+  MomentumDirectionIcon,
+  MomentumSparkline,
+  getMomentumDirection,
+} from '../MomentumSparkline';
 
 export type StockAccent = 'amber' | 'lavender';
 
@@ -106,7 +111,13 @@ export const StockCardShell: React.FC<StockCardView> = ({
   onSelect,
 }) => {
   const tone = ACCENT[accent];
-  const isPositive = change >= 0;
+  const direction = getMomentumDirection(change);
+  const changeColorClass =
+    direction === 'UP'
+      ? 'text-[#7EE0B5]'
+      : direction === 'DOWN'
+      ? 'text-[#FFB86B]'
+      : 'text-[#A7A4B8]';
   const asOfLabel = isLive === false ? formatAsOfLabel(updatedAt) : '';
   const liveTitle = isLive === false
     ? asOfLabel
@@ -171,16 +182,15 @@ export const StockCardShell: React.FC<StockCardView> = ({
           <div>
             <div className="text-white font-black text-lg tabular-nums">{priceText}</div>
             <div
-              className={`text-sm font-extrabold flex items-center justify-end gap-1 ${
-                isPositive ? 'text-[#7EE0B5]' : 'text-[#FFB86B]'
-              }`}
+              className={`text-sm font-extrabold flex items-center justify-end gap-1.5 ${changeColorClass}`}
             >
-              {isPositive ? (
-                <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              {formatPercent(change)}
+              <MomentumSparkline change={change} symbol={symbol} />
+              <MomentumDirectionIcon
+                change={change}
+                symbol={symbol}
+                className="w-3.5 h-3.5"
+              />
+              <span className="tabular-nums">{formatPercent(change)}</span>
             </div>
           </div>
           <button
