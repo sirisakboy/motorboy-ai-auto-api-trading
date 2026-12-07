@@ -9,6 +9,7 @@ import type {
   CloudflareAiStatus,
   DoubleCheckAnalysisRecord,
   NewsArticle,
+  NewsCategory,
   RssFeedRecord,
   Sentiment,
 } from '../types';
@@ -384,7 +385,7 @@ async function loadConfiguredFeeds(db?: D1DatabaseLike): Promise<RssFeedRecord[]
           id: typeof r.id === 'number' ? r.id : previous?.id || idx + 1,
           name: String(r.title || previous?.name || 'RSS'),
           url,
-          category: (String(r.category || previous?.category || 'ECONOMY') as NewsArticle['category']),
+          category: (String(r.category || previous?.category || 'ECONOMY') as NewsCategory),
           isEnabled: true,
           lastFetchedAt: typeof r.last_fetched_at === 'string' ? r.last_fetched_at : null,
         });
@@ -434,12 +435,12 @@ async function loadFreshD1CachedRss(
     if (freshestMs === 0) return null;
 
     const itemsRes = await db
-      .prepare(`SELECT id, feed_id, title, link, pub_date, content FROM rss_items ORDER BY id DESC LIMIT 40`)
+      .prepare(`SELECT id, feed_id, title, link, pub_date, content FROM rss_items ORDER BY id DESC LIMIT 120`)
       .all<Record<string, unknown>>();
     const itemRows = Array.isArray(itemsRes?.results) ? itemsRes.results : [];
     if (itemRows.length === 0) return null;
 
-    const articles: NewsArticle[] = itemRows.map((row, idx) => {
+    const articles: NewsArticle[] = itemRows.filter((row) => feedMap.has(Number(row.feed_id))).map((row, idx) => {
       const feedInfo = feedMap.get(Number(row.feed_id));
       const title = String(row.title || '');
       const content = typeof row.content === 'string' ? row.content : undefined;
