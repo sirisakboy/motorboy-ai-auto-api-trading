@@ -267,7 +267,7 @@ export function inferHeadlineSentiment(title: string, summary = ''): Sentiment {
 function formatThaiRelativeTime(pubDateRaw: string): string {
   if (!pubDateRaw) return 'ไม่ระบุเวลา';
   const parsed = new Date(pubDateRaw);
-  if (Number.isNaN(parsed.getTime())) return 'เมื่อสักครู่';
+  if (Number.isNaN(parsed.getTime())) return 'ไม่ระบุเวลา';
   const diffMin = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 60_000));
   if (diffMin < 2) return 'เมื่อสักครู่';
   if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
@@ -309,11 +309,11 @@ export function parseRssOrAtomXml(
     if (!title) continue;
 
     const rawLink = extractTagContent(block, 'link') || extractAtomHref(block) || feed.url;
-    const pubDate =
+    const rawPubDate =
       extractTagContent(block, 'pubDate') ||
       extractTagContent(block, 'published') ||
-      extractTagContent(block, 'updated') ||
-      nowIso;
+      extractTagContent(block, 'updated');
+    const pubDate = rawPubDate || nowIso;
     const rawDesc =
       extractTagContent(block, 'description') ||
       extractTagContent(block, 'summary') ||
