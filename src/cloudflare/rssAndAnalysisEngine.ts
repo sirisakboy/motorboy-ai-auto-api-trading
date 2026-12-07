@@ -487,13 +487,47 @@ async function loadFreshD1CachedRss(
   }
 }
 
+function normalizeArticleTitle(title: string): string {
+  return title
+    .normalize('NFKC')
+    .replace(/<[^>]*>/g, ' ')
+    .toLocaleLowerCase()
+    .replace(/[\\p{P}\\p{S}]+/gu, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim();
+}
+
+function canonicalArticleUrl(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, '');
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i.test(key)) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.pathname = url.pathname.replace(/\\/+$/, '') || '/';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
 function dedupeArticles(list: NewsArticle[]): NewsArticle[] {
-  const seen = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
   const out: NewsArticle[] = [];
+
   for (const item of list) {
-    const key = (item.title || '').trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
+    const urlKey = canonicalArticleUrl(item.url);
+    const titleKey = normalizeArticleTitle(item.title || '');
+    const duplicateByUrl = Boolean(urlKey && seenUrls.has(urlKey));
+    const duplicateByTitle = titleKey.length >= 18 && seenTitles.has(titleKey);
+    if (!titleKey || duplicateByUrl || duplicateByTitle) continue;
+
+    if (urlKey) seenUrls.add(urlKey);
+    if (titleKey.length >= 18) seenTitles.add(titleKey);
     out.push(item);
   }
   return out;
