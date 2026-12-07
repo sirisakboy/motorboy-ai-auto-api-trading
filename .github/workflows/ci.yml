@@ -27,6 +27,15 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Export resolved npm lockfile (temporary sync)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-npm-lockfile
+          path: package-lock.json
+          retention-days: 1
+          if-no-files-found: error
+
       - name: News Intelligence typecheck
         run: npm run typecheck:news
 
