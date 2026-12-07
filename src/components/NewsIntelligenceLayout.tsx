@@ -28,7 +28,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
     setError('');
 
     try {
-      const response = await fetch(forceRefresh ? '/api/rss?refresh=1' : '/api/rss', {
+      const response = await fetch(forceRefresh ? '/api/news-intelligence?refresh=1' : '/api/news-intelligence', {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(18000),
       });
