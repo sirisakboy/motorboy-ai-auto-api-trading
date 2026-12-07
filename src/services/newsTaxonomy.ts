@@ -48,27 +48,27 @@ export function inferNewsCategory(
     },
     {
       category: 'CENTRAL_BANKS',
-      patterns: [/\bfederal reserve\b|\bfed\b|\becb\b|\bboj\b|\bboe\b|\bbank of thailand\b|\bcentral bank\b|\bmonetary policy\b|\bpolicy rate\b|\bธนาคารกลาง\b|\bกนง\b|\bดอกเบี้ยนโยบาย\b/i],
+      patterns: [/\bfederal reserve\b|\bfed\b|\becb\b|\bboj\b|\bboe\b|\bbank of thailand\b|\bcentral bank\b|\bmonetary policy\b|\bpolicy rate\b|ธนาคารกลาง|กนง|ดอกเบี้ยนโยบาย/i],
     },
     {
       category: 'ENERGY_COMMODITIES',
-      patterns: [/\bcrude oil\b|\bbrent\b|\bwti\b|\bnatural gas\b|\bopec\b|\bgold price\b|\bcopper\b|\benergy supply\b|\bน้ำมันดิบ\b|\bก๊าซธรรมชาติ\b|\bทองคำ\b|\bพลังงาน\b/i],
+      patterns: [/\bcrude oil\b|\bbrent\b|\bwti\b|\bnatural gas\b|\bopec\b|\bgold price\b|\bcopper\b|\benergy supply\b|น้ำมันดิบ|ก๊าซธรรมชาติ|ทองคำ|พลังงาน/i],
     },
     {
       category: 'TECHNOLOGY_AI',
-      patterns: [/\bartificial intelligence\b|\bgenerative ai\b|\bsemiconductor\b|\bchipmaker\b|\bdata center\b|\bcybersecurity\b|\bmachine learning\b|\bปัญญาประดิษฐ์\b|\bชิป\b|\bดาต้าเซ็นเตอร์\b/i],
+      patterns: [/\bartificial intelligence\b|\bgenerative ai\b|\bsemiconductor\b|\bchipmaker\b|\bdata center\b|\bcybersecurity\b|\bmachine learning\b|ปัญญาประดิษฐ์|ชิป|ดาต้าเซ็นเตอร์/i],
     },
     {
       category: 'GEOPOLITICS',
-      patterns: [/\bgeopolitic\w*\b|\bsanction\w*\b|\btariff\w*\b|\btrade war\b|\bborder conflict\b|\bdiplomatic crisis\b|\bภูมิรัฐศาสตร์\b|\bมาตรการคว่ำบาตร\b|\bภาษีนำเข้า\b|\bสงครามการค้า\b/i],
+      patterns: [/\bgeopolitic\w*\b|\bsanction\w*\b|\btariff\w*\b|\btrade war\b|\bborder conflict\b|\bdiplomatic crisis\b|ภูมิรัฐศาสตร์|มาตรการคว่ำบาตร|ภาษีนำเข้า|สงครามการค้า/i],
     },
     {
       category: 'FOREX_MACRO',
-      patterns: [/\bforex\b|\bexchange rate\b|\bus dollar\b|\bdollar index\b|\byen\b|\beuro\b|\bbaht\b|\bcurrency\b|\bค่าเงินบาท\b|\bอัตราแลกเปลี่ยน\b|\bเงินเฟ้อ\b|\bจีดีพี\b/i],
+      patterns: [/\bforex\b|\bexchange rate\b|\bus dollar\b|\bdollar index\b|\byen\b|\beuro\b|\bbaht\b|\bcurrency\b|ค่าเงินบาท|อัตราแลกเปลี่ยน|เงินเฟ้อ|จีดีพี/i],
     },
     {
       category: 'PROJECT_EXPANSION',
-      patterns: [/\bcapex\b|\bexpansion project\b|\bnew factory\b|\binfrastructure project\b|\bdata center project\b|\bโครงการก่อสร้าง\b|\bขยายโรงงาน\b|\bเมกะโปรเจกต์\b/i],
+      patterns: [/\bcapex\b|\bexpansion project\b|\bnew factory\b|\binfrastructure project\b|\bdata center project\b|โครงการก่อสร้าง|ขยายโรงงาน|เมกะโปรเจกต์/i],
     },
   ];
 
