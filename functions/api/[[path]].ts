@@ -24,6 +24,7 @@ import {
 } from '../../src/mascot/actions';
 import { categorizeHeadlinesHeuristic } from '../../src/services/headlineCategorizationService';
 import {
+  fetchNewsIntelligenceFeeds,
   handleAnalysisApiRequest,
   handleRssApiRequest,
   type D1DatabaseLike,
@@ -520,6 +521,33 @@ export async function handleCloudflareApiRequest(
 
   if (pathname === '/api/rss') {
     return handleRssApiRequest(request, env, ctx);
+  }
+
+  // Read-only news feed for the informational News Intelligence Center.
+  // Deliberately bypasses /api/rss auto-analysis and trading-history side effects.
+  if (pathname === '/api/news-intelligence') {
+    if (request.method !== 'GET') {
+      return jsonResponse({ error: 'method_not_allowed' }, 405);
+    }
+    const result = await fetchNewsIntelligenceFeeds({
+      forceRefresh: url.searchParams.get('refresh') === '1',
+    });
+    return jsonResponse(
+      {
+        status: 'ok',
+        cached: result.cached,
+        fetchedAt: result.fetchedAt,
+        cacheTtlSec: result.cacheTtlSec,
+        count: result.articles.length,
+        sources: result.sources,
+        articles: result.articles,
+      },
+      200,
+      {
+        'Cache-Control': `public, max-age=${result.cacheTtlSec}, s-maxage=${result.cacheTtlSec}`,
+        'X-News-Intelligence-Cache': result.cached ? 'HIT' : 'MISS',
+      }
+    );
   }
 
   if (pathname === '/api/analysis') {
