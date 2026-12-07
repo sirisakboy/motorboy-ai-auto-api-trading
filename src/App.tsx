@@ -50,6 +50,7 @@ import { ForeignStockCard } from './components/ForeignStockCard';
 import { PriceChartCanvas } from './components/PriceChartCanvas';
 import { MarketHoursCard } from './components/MarketHoursCard';
 import { NewsCard } from './components/NewsCard';
+import { NewsIntelligenceLayout } from './components/NewsIntelligenceLayout';
 import { ApiStatusCard } from './components/ApiStatusCard';
 import { SignalDetailModal } from './components/SignalDetailModal';
 import { ForexDetailModal } from './components/ForexDetailModal';
@@ -1519,7 +1520,7 @@ export const App: React.FC = () => {
           {/* News & AI Analysis Hub Modal */}
           {showNewsModal && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-              <div className="w-full max-w-2xl bg-[#131722] border border-[#2A2E39] rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+              <div className="w-full max-w-7xl bg-[#131722] border border-[#2A2E39] rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
                 <div className="p-4 border-b border-[#2A2E39] flex items-center justify-between bg-gradient-to-r from-[#1E222D] to-[#131722]">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-[#38BDF8]" />
@@ -1534,7 +1535,8 @@ export const App: React.FC = () => {
                     <X className="w-5 h-5" />
                   </button>
                 </div>
-                <div className="p-4 overflow-y-auto flex-1">
+                <div className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-4">
+                  <NewsIntelligenceLayout />
                   <NewsCard
                     articles={newsList}
                     signals={signals}
