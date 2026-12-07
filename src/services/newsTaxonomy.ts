@@ -78,3 +78,9 @@ export function inferNewsCategory(
 
   return fallback;
 }
+
+export function newsCategoryLabel(category?: NewsCategory): string {
+  if (!category) return 'ไม่ระบุหมวด';
+  const canonical = canonicalNewsCategory(category);
+  return NEWS_CATEGORY_OPTIONS.find((item) => item.id === canonical)?.label || 'ข่าวทั่วไป';
+}
