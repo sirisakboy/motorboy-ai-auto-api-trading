@@ -1,175 +1,258 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ExternalLink, RefreshCw, Search, ShieldCheck, Clock3, RadioTower } from 'lucide-react';
+import type { NewsArticle, NewsCategory, RssFeedRecord } from '../types';
+import { NEWS_CATEGORY_OPTIONS, canonicalNewsCategory, newsCategoryLabel } from '../services/newsTaxonomy';
 
-/**
- * Phase 2 — News Intelligence structural layout.
- * Static Tailwind v4 markup only; data, state, and AI behavior are integrated in Phase 3.
- */
+type NewsPayload = {
+  articles?: NewsArticle[];
+  sources?: RssFeedRecord[];
+  fetchedAt?: string;
+  cached?: boolean;
+};
+
+type CategoryFilter = 'ALL' | NewsCategory;
+
 export const NewsIntelligenceLayout: React.FC = () => {
+  const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [sources, setSources] = useState<RssFeedRecord[]>([]);
+  const [category, setCategory] = useState<CategoryFilter>('ALL');
+  const [query, setQuery] = useState('');
+  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadNews = useCallback(async (forceRefresh = false) => {
+    if (forceRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(forceRefresh ? '/api/rss?refresh=1' : '/api/rss', {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(18000),
+      });
+      if (!response.ok) throw new Error(`RSS service returned HTTP ${response.status}`);
+      const payload = (await response.json()) as NewsPayload;
+      setArticles(Array.isArray(payload.articles) ? payload.articles : []);
+      setSources(Array.isArray(payload.sources) ? payload.sources : []);
+      setFetchedAt(payload.fetchedAt || new Date().toISOString());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ไม่สามารถโหลดข่าวจาก RSS ได้');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNews();
+  }, [loadNews]);
+
+  const visibleArticles = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return articles
+      .filter((article) => category === 'ALL' || canonicalNewsCategory(article.category) === category)
+      .filter((article) => {
+        if (!needle) return true;
+        return [article.title, article.summary, article.source]
+          .some((value) => (value || '').toLocaleLowerCase().includes(needle));
+      })
+      .sort((a, b) => {
+        const aTime = Date.parse(a.publishedAt || a.fetchedAt || '') || 0;
+        const bTime = Date.parse(b.publishedAt || b.fetchedAt || '') || 0;
+        return bTime - aTime;
+      });
+  }, [articles, category, query]);
+
+  const staleCount = articles.filter((article) => article.stale).length;
+  const healthySources = sources.filter((source) => source.lastStatus === 200).length;
+  const categoryCount = new Set(
+    articles.map((article) => canonicalNewsCategory(article.category)).filter(Boolean)
+  ).size;
+
+  const formatDate = (value?: string) => {
+    if (!value || !Number.isFinite(Date.parse(value))) return 'เวลาเผยแพร่ไม่ระบุ';
+    return new Date(value).toLocaleString('th-TH', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'Asia/Bangkok',
+    });
+  };
+
   return (
-    <main
+    <section
       aria-label="News Intelligence"
       data-testid="news-intelligence-layout"
-      className="min-h-dvh w-full bg-[#0b1120] px-3 py-4 text-[#e5e7eb] sm:px-5 lg:px-7"
+      className="w-full rounded-2xl border border-white/10 bg-[#0b1120] p-3 text-[#e5e7eb] sm:p-4"
     >
-      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300/80">
-              MotorBoy Intelligence
-            </p>
-            <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-100 sm:text-2xl">
-              News Intelligence
-            </h1>
-            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
-              วิเคราะห์บริบทข่าว ตรวจสอบหลักฐาน และติดตามผลกระทบที่อาจเกี่ยวข้อง
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <span className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-300">
-              Source status: —
-            </span>
-            <span className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-300">
-              Updated: —
-            </span>
-          </div>
-        </header>
-
-        <section aria-label="News overview" className="flex flex-wrap gap-3">
-          {[
-            ['Verified sources', '—'],
-            ['Related events', '—'],
-            ['Conflicting reports', '—'],
-            ['Stale articles', '—'],
-          ].map(([label, value]) => (
-            <article
-              key={label}
-              className="min-w-[140px] flex-1 rounded-xl border border-white/10 bg-[#111a2b] p-3"
-            >
-              <p className="text-xs text-slate-400">{label}</p>
-              <p className="mt-2 text-xl font-semibold tabular-nums text-slate-100">{value}</p>
-            </article>
-          ))}
-        </section>
-
-        <section
-          aria-label="News filters"
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#111a2b] p-3"
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-300/80">
+            MotorBoy Intelligence
+          </p>
+          <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-100">
+            News Intelligence Center
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-slate-400">
+            ศูนย์รวมข่าวจากแหล่งข้อมูลหลายภูมิภาค แยกหมวดและตรวจสอบความสดของข้อมูล
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadNews(true)}
+          disabled={refreshing}
+          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-cyan-300/20 bg-cyan-300/5 px-3 py-2 text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-300/10 disabled:opacity-50"
         >
-          <div className="min-w-[180px] flex-1">
-            <label htmlFor="news-search" className="sr-only">Search news</label>
-            <input
-              id="news-search"
-              type="search"
-              placeholder="ค้นหาข่าว บริษัท ประเทศ หรือเหตุการณ์"
-              className="h-10 w-full rounded-lg border border-white/10 bg-[#0b1120] px-3 text-sm text-slate-100 outline-none placeholder:text-slate-500"
-            />
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2" aria-label="News category filters">
-            {['ทั้งหมด', 'ไทย', 'เอเชีย', 'เศรษฐกิจโลก', 'ธนาคารกลาง', 'บริษัท', 'พลังงาน', 'เทคโนโลยี'].map((item) => (
-              <span
-                key={item}
-                className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-300"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
-        </section>
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          {refreshing ? 'กำลังอัปเดต' : 'รีเฟรชข่าว'}
+        </button>
+      </div>
 
-        <div className="flex flex-col gap-4 xl:flex-row">
-          <section aria-label="News feed" className="flex min-w-0 flex-[1.2] flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-100">ข่าวและเหตุการณ์ล่าสุด</h2>
-              <span className="text-xs text-slate-500">เรียงตามเวลาที่เผยแพร่</span>
+      <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
+        {[
+          { label: 'ข่าวที่โหลดได้', value: articles.length, icon: RadioTower },
+          { label: 'แหล่งข่าวตอบกลับ', value: `${healthySources}/${sources.length}`, icon: ShieldCheck },
+          { label: 'หมวดที่มีข้อมูล', value: categoryCount, icon: Search },
+          { label: 'ข่าวเกิน 36 ชั่วโมง', value: staleCount, icon: Clock3 },
+        ].map(({ label, value, icon: Icon }) => (
+          <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-[#111a2b] p-3">
+            <div className="flex items-center gap-2 text-slate-400">
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="text-[11px]">{label}</span>
             </div>
+            <p className="mt-2 text-xl font-semibold tabular-nums text-slate-100">{value}</p>
+          </div>
+        ))}
+      </div>
 
-            <article className="rounded-xl border border-white/10 bg-[#111a2b] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-cyan-300">SOURCE · CATEGORY</span>
-                <span className="text-xs text-slate-500">Published: — · Fetched: —</span>
-              </div>
-              <h3 className="mt-3 text-sm font-semibold leading-6 text-slate-100">
-                News headline placeholder
-              </h3>
-              <p className="mt-2 text-sm leading-6 text-slate-400">
-                สรุปข้อเท็จจริงจากเนื้อหาต้นฉบับ โดยแยกข้อมูลที่ยืนยันแล้วออกจากข้อสันนิษฐาน
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-slate-400">Sentiment: —</span>
-                <span className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-slate-400">Potential impact: —</span>
-                <span className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-slate-400">Verification: —</span>
-              </div>
-            </article>
+      <div className="mt-3 flex flex-col gap-2">
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="ค้นหาหัวข้อข่าว แหล่งข่าว หรือเนื้อหา"
+            className="h-10 w-full rounded-lg border border-white/10 bg-[#111a2b] pl-9 pr-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-300/30"
+          />
+        </label>
+        <div className="flex flex-wrap gap-1.5" aria-label="News categories">
+          <button
+            type="button"
+            onClick={() => setCategory('ALL')}
+            aria-pressed={category === 'ALL'}
+            className={`rounded-lg px-3 py-2 text-[11px] font-medium transition-colors ${
+              category === 'ALL' ? 'bg-slate-700 text-white' : 'bg-white/[0.04] text-slate-400 hover:text-white'
+            }`}
+          >
+            ทั้งหมด
+          </button>
+          {NEWS_CATEGORY_OPTIONS.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => setCategory(item.id)}
+              aria-pressed={category === item.id}
+              className={`rounded-lg px-3 py-2 text-[11px] font-medium transition-colors ${
+                category === item.id ? 'bg-cyan-300/10 text-cyan-200 ring-1 ring-cyan-300/20' : 'bg-white/[0.04] text-slate-400 hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-            <article className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4">
-              <p className="text-xs font-medium text-slate-400">RELATED EVENT</p>
-              <h3 className="mt-2 text-sm font-semibold text-slate-200">Event timeline placeholder</h3>
-              <p className="mt-1 text-sm leading-6 text-slate-500">
-                รวมข่าวที่กล่าวถึงเหตุการณ์เดียวกัน พร้อมลำดับเวลาและความแตกต่างของรายงาน
-              </p>
-            </article>
-          </section>
+      {error && (
+        <div role="alert" className="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/[0.05] px-3 py-2 text-xs text-amber-200">
+          โหลดข่าวไม่สำเร็จ: {error}
+        </div>
+      )}
 
-          <aside aria-label="AI evidence analysis" className="flex min-w-0 flex-1 flex-col gap-3">
-            <section className="rounded-xl border border-cyan-300/20 bg-[#101d2e] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-100">AI Evidence Analysis</h2>
-                <span className="rounded-md border border-cyan-300/20 bg-cyan-300/5 px-2 py-1 text-[11px] text-cyan-200">
-                  Evidence-based
-                </span>
-              </div>
-              <div className="mt-4 flex flex-col gap-3">
-                <div className="rounded-lg border border-white/10 bg-[#0b1120]/70 p-3">
-                  <p className="text-xs text-slate-400">ข้อเท็จจริงที่ตรวจพบ</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">—</p>
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-100">
+              ข่าวล่าสุด <span className="ml-1 text-xs font-normal text-slate-500">({visibleArticles.length})</span>
+            </h3>
+            <span className="text-[10px] text-slate-500">
+              {fetchedAt ? `ดึงข้อมูล ${formatDate(fetchedAt)}` : 'ยังไม่มีเวลาซิงค์'}
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="rounded-xl border border-white/10 bg-[#111a2b] p-6 text-center text-xs text-slate-400">
+              กำลังโหลดข่าวจากแหล่งข้อมูล...
+            </div>
+          ) : visibleArticles.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">
+              ไม่พบข่าวในหมวดหรือคำค้นหานี้
+            </div>
+          ) : (
+            visibleArticles.map((article) => (
+              <article key={article.id} className="rounded-xl border border-white/10 bg-[#111a2b] p-3">
+                <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                  <span className="font-semibold text-cyan-200">{newsCategoryLabel(article.category)}</span>
+                  <span className="text-slate-500">{article.source}</span>
+                  {article.stale ? (
+                    <span className="rounded-md border border-amber-300/20 bg-amber-300/5 px-1.5 py-0.5 text-amber-200">ข่าวเก่า</span>
+                  ) : (
+                    <span className="rounded-md border border-emerald-300/20 bg-emerald-300/5 px-1.5 py-0.5 text-emerald-200">อยู่ในช่วงสด</span>
+                  )}
+                  <span className="ml-auto text-slate-500">{formatDate(article.publishedAt)}</span>
                 </div>
-                <div className="rounded-lg border border-white/10 bg-[#0b1120]/70 p-3">
-                  <p className="text-xs text-slate-400">บริบทและเหตุ–ผลที่เป็นไปได้</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">—</p>
+                <h4 className="mt-2 text-sm font-semibold leading-6 text-slate-100">{article.title}</h4>
+                {article.summary && (
+                  <p className="mt-1 text-xs leading-5 text-slate-400">{article.summary}</p>
+                )}
+                <div className="mt-2 flex justify-end">
+                  <a
+                    href={article.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-300 hover:text-cyan-100"
+                  >
+                    อ่านจากต้นทาง <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
-                <div className="rounded-lg border border-white/10 bg-[#0b1120]/70 p-3">
-                  <p className="text-xs text-slate-400">ผลกระทบที่อาจเกี่ยวข้อง</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">—</p>
-                </div>
-                <div className="rounded-lg border border-amber-300/20 bg-amber-300/[0.04] p-3">
-                  <p className="text-xs text-amber-200">ข้อจำกัด / ข้อมูลที่ยังไม่ยืนยัน</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-400">—</p>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-white/10 bg-[#111a2b] p-4">
-              <h2 className="text-sm font-semibold text-slate-100">Evidence Confidence</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
-                คะแนนจากคุณภาพแหล่งข่าว ความใหม่ และการยืนยันข้ามแหล่ง ไม่ใช่โอกาสที่ราคาจะเคลื่อนไหว
-              </p>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full w-0 rounded-full bg-cyan-300" />
-              </div>
-              <div className="mt-2 flex justify-between text-xs text-slate-500">
-                <span>Insufficient evidence</span>
-                <span>—</span>
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-white/10 bg-[#111a2b] p-4">
-              <h2 className="text-sm font-semibold text-slate-100">Source Health</h2>
-              <div className="mt-3 flex flex-col gap-2">
-                {['Official sources', 'International media', 'Regional media'].map((item) => (
-                  <div key={item} className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-slate-400">{item}</span>
-                    <span className="text-slate-500">Status: —</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </aside>
+              </article>
+            ))
+          )}
         </div>
 
-        <footer className="border-t border-white/10 pt-3 text-xs leading-5 text-slate-500">
-          AI-generated context is informational. ตรวจสอบข่าวต้นฉบับและความไม่แน่นอนก่อนนำข้อมูลไปใช้งาน
-        </footer>
+        <aside className="min-w-0 space-y-3">
+          <section className="rounded-xl border border-white/10 bg-[#111a2b] p-3">
+            <h3 className="text-xs font-semibold text-slate-100">สถานะแหล่งข่าว</h3>
+            <div className="mt-3 space-y-2">
+              {sources.length === 0 ? (
+                <p className="text-[11px] text-slate-500">ยังไม่มีข้อมูลสถานะแหล่งข่าว</p>
+              ) : sources.map((source) => (
+                <div key={source.url} className="flex items-start justify-between gap-2 border-b border-white/5 pb-2 last:border-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="truncate text-[11px] text-slate-300">{source.name}</p>
+                    <p className="mt-0.5 text-[10px] text-slate-500">{source.lastFetchedAt ? formatDate(source.lastFetchedAt) : 'ยังไม่เคยดึงข้อมูล'}</p>
+                  </div>
+                  <span className={`shrink-0 text-[10px] ${source.lastStatus === 200 ? 'text-emerald-300' : source.lastStatus ? 'text-amber-300' : 'text-slate-500'}`}>
+                    {source.lastStatus ? `HTTP ${source.lastStatus}` : 'รอสถานะ'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-cyan-300/15 bg-cyan-300/[0.03] p-3">
+            <h3 className="text-xs font-semibold text-slate-100">หลักเกณฑ์คุณภาพข่าว</h3>
+            <ul className="mt-2 space-y-2 text-[11px] leading-5 text-slate-400">
+              <li>• แสดงลิงก์กลับไปยังต้นฉบับทุกข่าว</li>
+              <li>• แยกเวลาเผยแพร่จากเวลาดึงข้อมูล</li>
+              <li>• แจ้งเตือนข่าวที่เก่ากว่า 36 ชั่วโมง</li>
+              <li>• แยกสถานะ Feed ที่ตอบกลับและไม่ตอบกลับ</li>
+              <li>• หมวดข่าวเป็นการจัดกลุ่มเบื้องต้น ไม่ใช่ข้อสรุปจาก AI</li>
+            </ul>
+          </section>
+        </aside>
       </div>
-    </main>
+    </section>
   );
 };
