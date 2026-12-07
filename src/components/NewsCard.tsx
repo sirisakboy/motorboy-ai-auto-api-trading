@@ -21,7 +21,9 @@ import {
   TradingHistoryEntry,
   TradingSignal,
   AutoMarketSynthesisResult,
+  NewsCategory,
 } from '../types';
+import { NEWS_CATEGORY_OPTIONS, canonicalNewsCategory } from '../services/newsTaxonomy';
 import { NewsDetailModal } from './NewsDetailModal';
 import { MSN_MONEY_URL, MITRADE_NEWS_URL } from '../services/apiClient';
 import { synthesizeNewsAndSignalsForHistory } from '../services/geminiService';
@@ -36,7 +38,7 @@ interface NewsCardProps {
   onNavigateToHistory?: () => void;
 }
 
-type NewsCategoryFilter = 'ALL' | 'MSN_MONEY' | 'MITRADE' | 'PROJECT_EXPANSION' | 'CRYPTO';
+type NewsCategoryFilter = 'ALL' | NewsCategory;
 
 const ONE_HOUR_SECONDS = 3600;
 
@@ -165,53 +167,11 @@ export const NewsCard: React.FC<NewsCardProps> = ({
 
   const filteredArticles = articles.filter((item) => {
     if (selectedCategory === 'ALL') return true;
-    if (selectedCategory === 'MSN_MONEY') {
-      return (
-        item.category === 'MSN_MONEY' ||
-        item.source.toLowerCase().includes('msn')
-      );
-    }
-    if (selectedCategory === 'MITRADE') {
-      return (
-        item.category === 'MITRADE' ||
-        item.source.toLowerCase().includes('mitrade')
-      );
-    }
-    if (selectedCategory === 'PROJECT_EXPANSION') {
-      return (
-        item.category === 'PROJECT_EXPANSION' ||
-        !!item.projectDetails ||
-        item.source.includes('ก่อสร้าง') ||
-        item.source.includes('ขยาย')
-      );
-    }
-    if (selectedCategory === 'CRYPTO') {
-      return (
-        item.category === 'CRYPTO' ||
-        (!item.source.toLowerCase().includes('msn') &&
-          item.category !== 'PROJECT_EXPANSION')
-      );
-    }
-    return true;
+    const category = canonicalNewsCategory(item.category);
+    if (selectedCategory === 'THAILAND' && item.source.toLowerCase().includes('msn')) return true;
+    if (selectedCategory === 'ECONOMY' && item.source.toLowerCase().includes('mitrade')) return true;
+    return category === selectedCategory;
   });
-
-  const msnCount = articles.filter(
-    (a) =>
-      a.category === 'MSN_MONEY' || a.source.toLowerCase().includes('msn')
-  ).length;
-
-  const mitradeCount = articles.filter(
-    (a) =>
-      a.category === 'MITRADE' || a.source.toLowerCase().includes('mitrade')
-  ).length;
-
-  const projectCount = articles.filter(
-    (a) =>
-      a.category === 'PROJECT_EXPANSION' ||
-      !!a.projectDetails ||
-      a.source.includes('ก่อสร้าง') ||
-      a.source.includes('ขยาย')
-  ).length;
 
   const highImpactCount = articles.filter((a) => a.impact === 'HIGH').length;
   const mediumImpactCount = articles.filter((a) => a.impact === 'MEDIUM').length;
@@ -435,85 +395,44 @@ export const NewsCard: React.FC<NewsCardProps> = ({
         )}
       </div>
 
-      {/* Category Tabs: All / MSN / Project Expansion / Crypto */}
-      <div className="flex items-center gap-1.5 bg-[#0F1117] p-1 rounded-xl border border-[#252A3A] overflow-x-auto text-xs">
+      {/* Unified news taxonomy: every visible category has an exact filter */}
+      <div
+        aria-label="ตัวกรองหมวดหมู่ข่าว"
+        className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#252A3A] bg-[#0F1117] p-2 text-xs"
+      >
         <button
           id="news-tab-all"
           onClick={() => setSelectedCategory('ALL')}
-          className={`shrink-0 flex-1 py-1.5 px-3 text-xs font-medium rounded-lg transition-all whitespace-nowrap min-w-fit ${
+          aria-pressed={selectedCategory === 'ALL'}
+          className={`shrink-0 rounded-lg px-3 py-2 font-medium transition-colors ${
             selectedCategory === 'ALL'
-              ? 'bg-[#7C6CFF] text-white shadow-sm'
-              : 'text-[#94A3B8] hover:text-white'
+              ? 'bg-[#334155] text-white'
+              : 'text-[#94A3B8] hover:bg-white/5 hover:text-white'
           }`}
         >
-          ทั้งหมด ({articles.length})
+          ทั้งหมด <span className="ml-1 tabular-nums">{articles.length}</span>
         </button>
-
-        <button
-          id="news-tab-project"
-          onClick={() => setSelectedCategory('PROJECT_EXPANSION')}
-          className={`shrink-0 flex-1 py-1.5 px-3 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap min-w-fit ${
-            selectedCategory === 'PROJECT_EXPANSION'
-              ? 'bg-[#F59E0B] text-black font-bold shadow-sm'
-              : 'text-[#94A3B8] hover:text-[#FBBF24]'
-          }`}
-        >
-          <Building2 className="w-3.5 h-3.5" />
-          <span>โครงการ & ขยายบริษัท</span>
-          {projectCount > 0 && (
-            <span className="text-[10px] bg-black/20 px-1.5 py-0.2 rounded-full">
-              {projectCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="news-tab-mitrade"
-          onClick={() => setSelectedCategory('MITRADE')}
-          className={`shrink-0 flex-1 py-1.5 px-3 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap min-w-fit ${
-            selectedCategory === 'MITRADE'
-              ? 'bg-[#F59E0B] text-black font-bold shadow-sm'
-              : 'text-[#94A3B8] hover:text-[#FBBF24]'
-          }`}
-        >
-          <Globe className="w-3 h-3" />
-          <span>Mitrade ข่าวสด</span>
-          {mitradeCount > 0 && (
-            <span className="text-[10px] bg-black/20 px-1.5 py-0.2 rounded-full">
-              {mitradeCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="news-tab-msn"
-          onClick={() => setSelectedCategory('MSN_MONEY')}
-          className={`shrink-0 flex-1 py-1.5 px-3 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap min-w-fit ${
-            selectedCategory === 'MSN_MONEY'
-              ? 'bg-[#0284C7] text-white shadow-sm'
-              : 'text-[#94A3B8] hover:text-[#38BDF8]'
-          }`}
-        >
-          <Globe className="w-3 h-3" />
-          <span>MSN การเงินไทย</span>
-          {msnCount > 0 && (
-            <span className="text-[10px] bg-white/20 px-1.5 py-0.2 rounded-full">
-              {msnCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          id="news-tab-crypto"
-          onClick={() => setSelectedCategory('CRYPTO')}
-          className={`shrink-0 flex-1 py-1.5 px-3 text-xs font-medium rounded-lg transition-all whitespace-nowrap min-w-fit ${
-            selectedCategory === 'CRYPTO'
-              ? 'bg-[#7C6CFF] text-white shadow-sm'
-              : 'text-[#94A3B8] hover:text-white'
-          }`}
-        >
-          คริปโต & โลก
-        </button>
+        {NEWS_CATEGORY_OPTIONS.map((category) => {
+          const count = articles.filter(
+            (article) => canonicalNewsCategory(article.category) === category.id
+          ).length;
+          return (
+            <button
+              key={category.id}
+              id={`news-tab-${category.id.toLowerCase()}`}
+              onClick={() => setSelectedCategory(category.id)}
+              aria-pressed={selectedCategory === category.id}
+              className={`shrink-0 rounded-lg border px-3 py-2 font-medium transition-colors ${
+                selectedCategory === category.id
+                  ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-200'
+                  : 'border-transparent text-[#94A3B8] hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              {category.label}
+              <span className="ml-1.5 tabular-nums text-[10px] opacity-70">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Article List */}
