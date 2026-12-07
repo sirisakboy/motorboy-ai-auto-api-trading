@@ -200,7 +200,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
                   <span className="text-slate-500">{article.source}</span>
                   {article.stale ? (
                     <span className="rounded-md border border-amber-300/20 bg-amber-300/5 px-1.5 py-0.5 text-amber-200">ข่าวเก่า</span>
-                  ) : article.publishedAt ? (
+                  ) : article.publishedAt && Number.isFinite(Date.parse(article.publishedAt)) ? (
                     <span className="rounded-md border border-emerald-300/20 bg-emerald-300/5 px-1.5 py-0.5 text-emerald-200">อยู่ในช่วงสด</span>
                   ) : (
                     <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-slate-500">ไม่ระบุเวลา</span>
