@@ -51,9 +51,9 @@ jobs:
           NODE_ENV: production
           PORT: '3100'
         run: |
-          npx tsx server.ts &
+          ./node_modules/.bin/tsx server.ts &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do
             if curl -sf -o /dev/null http://localhost:3100/; then break; fi
             sleep 1
