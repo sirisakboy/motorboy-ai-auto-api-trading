@@ -21,8 +21,8 @@ import {
   TradingHistoryEntry,
   TradingSignal,
   AutoMarketSynthesisResult,
-  NewsCategory,
 } from '../types';
+import type { NewsCategory } from '../types';
 import { NEWS_CATEGORY_OPTIONS, canonicalNewsCategory } from '../services/newsTaxonomy';
 import { NewsDetailModal } from './NewsDetailModal';
 import { MSN_MONEY_URL, MITRADE_NEWS_URL } from '../services/apiClient';
