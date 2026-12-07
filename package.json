@@ -10,7 +10,10 @@
     "lint": "tsc --noEmit",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:news": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --moduleResolution bundler --jsx react-jsx --lib ES2022,DOM src/services/newsTaxonomy.ts src/components/NewsIntelligenceLayout.tsx",
+    "test:news": "vitest run src/services/newsTaxonomy.test.ts",
+    "build:web": "vite build"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
