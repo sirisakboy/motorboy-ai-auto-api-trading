@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "motorboy-ai-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "3cdfac2b-ee93-480b-aa5e-8b557f2d47af",
       "migrations_dir": "migrations"
     }
   ],
