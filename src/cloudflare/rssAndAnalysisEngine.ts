@@ -433,7 +433,7 @@ async function loadFreshD1CachedRss(
         id: Number(f.id) || 0,
         name: String(f.title || 'RSS'),
         url: String(f.url || ''),
-        category: String(f.category || 'MACRO') as NewsArticle['category'],
+        category: String(f.category || 'MACRO') as NewsCategory,
         lastFetchedAt: tsStr,
       };
       sources.push(rec);
