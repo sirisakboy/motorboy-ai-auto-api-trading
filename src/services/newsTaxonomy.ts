@@ -44,7 +44,7 @@ export function inferNewsCategory(
   const rules: Array<{ category: NewsCategory; patterns: RegExp[] }> = [
     {
       category: 'CRYPTO',
-      patterns: [/\bbitcoin\b|\bethereum\b|\bcrypto(currency)?\b|\bblockchain\b|\btokenization\b|\bสินทรัพย์ดิจิทัล\b|\bคริปโต\b/i],
+      patterns: [/\bbitcoin\b|\bethereum\b|\bcrypto(currency)?\b|\bblockchain\b|\btokenization\b|สินทรัพย์ดิจิทัล|คริปโต/i],
     },
     {
       category: 'CENTRAL_BANKS',
