@@ -334,7 +334,7 @@ export function parseRssOrAtomXml(
       isCurated: false,
       fetchedAt: nowIso,
       publishedAt: rawPubDate || undefined,
-      stale: Boolean(rawPubDate) && Number.isFinite(Date.parse(rawPubDate)) && Date.now() - Date.parse(rawPubDate) > 36 * 60 * 60 * 1000,
+      stale: rawPubDate ? Number.isFinite(Date.parse(rawPubDate)) && Date.now() - Date.parse(rawPubDate) > 36 * 60 * 60 * 1000 : false,
       rawPubDate: rawPubDate || undefined,
     };
     draft.impact = categorizeHeadlinesHeuristic(draft);
