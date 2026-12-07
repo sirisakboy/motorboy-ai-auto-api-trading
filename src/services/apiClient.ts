@@ -946,30 +946,6 @@ export async function fetchMitradeLiveNews(): Promise<NewsArticle[]> {
   return getMitradeCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: new Date().toISOString() }));
 }
 
-async function fetchCentralNews(): Promise<NewsArticle[]> {
-  try {
-    const response = await fetch('/api/rss', {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) return [];
-    const payload = (await response.json()) as { articles?: unknown };
-    if (!Array.isArray(payload.articles)) return [];
-    return payload.articles.filter((item): item is NewsArticle => {
-      if (!item || typeof item !== 'object') return false;
-      const article = item as Partial<NewsArticle>;
-      return (
-        typeof article.title === 'string' &&
-        typeof article.source === 'string' &&
-        typeof article.url === 'string' &&
-        typeof article.id === 'string'
-      );
-    });
-  } catch {
-    return [];
-  }
-}
-
 /**
  * Fetch news from the central Cloudflare RSS registry plus existing provider fallbacks.
  */
@@ -984,25 +960,19 @@ export async function fetchNews(): Promise<NewsArticle[]> {
   const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
 
   // Fetch all live groups in parallel (crypto, yahoo, macro, thai, mitrade)
-  const centralPromise = fetchCentralNews();
   const yahooPromise = fetchYahooWorldNews();
   const mitradeLivePromise = fetchMitradeLiveNews();
   const cryptoPromise = fetchFeedGroup(NEWS_SOURCES, 2);
   const macroPromise = fetchMacroNews();
   const thaiPromise = fetchThaiNews();
 
-  const [centralResults, yahooResults, mitradeResults, cryptoResults, macroResults, thaiResults] = await Promise.allSettled([
-    centralPromise,
+  const [yahooResults, mitradeResults, cryptoResults, macroResults, thaiResults] = await Promise.allSettled([
     yahooPromise,
     mitradeLivePromise,
     cryptoPromise,
     macroPromise,
     thaiPromise,
   ]);
-
-  if (centralResults.status === 'fulfilled') {
-    articles.push(...centralResults.value.map((a) => ({ fetchedAt: a.fetchedAt || nowIso, ...a })));
-  }
 
   if (yahooResults.status === 'fulfilled') {
     articles.push(...yahooResults.value.map((a) => ({ fetchedAt: nowIso, isCurated: false, ...a })));
