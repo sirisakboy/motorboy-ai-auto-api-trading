@@ -325,6 +325,7 @@ export function parseRssOrAtomXml(
       isCurated: false,
       fetchedAt: nowIso,
       publishedAt: pubDate,
+      stale: Number.isFinite(Date.parse(pubDate)) && Date.now() - Date.parse(pubDate) > 36 * 60 * 60 * 1000,
       rawPubDate: pubDate,
     };
     draft.impact = categorizeHeadlinesHeuristic(draft);
@@ -455,6 +456,7 @@ async function loadFreshD1CachedRss(
         isCurated: false,
         fetchedAt: new Date(freshestMs).toISOString(),
         publishedAt: typeof row.pub_date === 'string' ? row.pub_date : undefined,
+        stale: typeof row.pub_date === 'string' && Number.isFinite(Date.parse(row.pub_date)) && Date.now() - Date.parse(row.pub_date) > 36 * 60 * 60 * 1000,
       };
       art.impact = categorizeHeadlinesHeuristic(art);
       return art;
@@ -1098,6 +1100,16 @@ export async function handleRssApiRequest(
       'PROJECT_EXPANSION',
       'YAHOO_WORLD',
       'MITRADE',
+      'THAILAND',
+      'ASIA',
+      'GLOBAL',
+      'CENTRAL_BANKS',
+      'ECONOMY',
+      'CORPORATE',
+      'FOREX_MACRO',
+      'ENERGY_COMMODITIES',
+      'GEOPOLITICS',
+      'TECHNOLOGY_AI',
     ]);
     const category = (validCategories.has(rawCat) ? rawCat : 'MACRO') as NewsArticle['category'];
 
