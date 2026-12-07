@@ -87,13 +87,11 @@ export const NEWS_INTELLIGENCE_FEEDS: ReadonlyArray<RssFeedRecord> = [
   { id: 11, name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', category: 'GLOBAL', isEnabled: true },
   { id: 12, name: 'BBC Asia Pacific', url: 'https://feeds.bbci.co.uk/news/world/asia/rss.xml', category: 'ASIA', isEnabled: true },
   { id: 13, name: 'The Guardian World', url: 'https://www.theguardian.com/world/rss', category: 'GLOBAL', isEnabled: true },
-  { id: 14, name: 'Al Jazeera English', url: 'https://www.aljazeera.com/xml/rss/all.xml', category: 'GEOPOLITICS', isEnabled: true },
-  { id: 15, name: 'CNA Asia', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511', category: 'ASIA', isEnabled: true },
-  { id: 16, name: 'CNA Business', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936', category: 'CORPORATE', isEnabled: true },
-  { id: 17, name: 'Federal Reserve Monetary Policy', url: 'https://www.federalreserve.gov/feeds/press_monetary.xml', category: 'CENTRAL_BANKS', isEnabled: true },
-  { id: 18, name: 'European Central Bank Press', url: 'https://www.bankingsupervision.europa.eu/rss/press.html', category: 'CENTRAL_BANKS', isEnabled: true },
-  { id: 19, name: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', category: 'TECHNOLOGY_AI', isEnabled: true },
-  { id: 20, name: 'US EIA Today in Energy', url: 'https://www.eia.gov/rss/todayinenergy.xml', category: 'ENERGY_COMMODITIES', isEnabled: true },
+  { id: 14, name: 'Al Jazeera English', url: 'https://www.aljazeera.com/xml/rss/all.xml', category: 'GLOBAL', isEnabled: true },
+  { id: 15, name: 'Federal Reserve Monetary Policy', url: 'https://www.federalreserve.gov/feeds/press_monetary.xml', category: 'CENTRAL_BANKS', isEnabled: true },
+  { id: 16, name: 'European Central Bank Press', url: 'https://www.bankingsupervision.europa.eu/rss/press.html', category: 'CENTRAL_BANKS', isEnabled: true },
+  { id: 17, name: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', category: 'TECHNOLOGY_AI', isEnabled: true },
+  { id: 18, name: 'US EIA Today in Energy', url: 'https://www.eia.gov/rss/todayinenergy.xml', category: 'ENERGY_COMMODITIES', isEnabled: true },
 ];
 
 const CURATED_FALLBACK_RSS_ARTICLES: ReadonlyArray<NewsArticle> = [
@@ -335,9 +333,9 @@ export function parseRssOrAtomXml(
       summary,
       isCurated: false,
       fetchedAt: nowIso,
-      publishedAt: pubDate,
-      stale: Number.isFinite(Date.parse(pubDate)) && Date.now() - Date.parse(pubDate) > 36 * 60 * 60 * 1000,
-      rawPubDate: pubDate,
+      publishedAt: rawPubDate || undefined,
+      stale: Boolean(rawPubDate) && Number.isFinite(Date.parse(rawPubDate)) && Date.now() - Date.parse(rawPubDate) > 36 * 60 * 60 * 1000,
+      rawPubDate: rawPubDate || undefined,
     };
     draft.impact = categorizeHeadlinesHeuristic(draft);
     articles.push(draft);
@@ -618,7 +616,7 @@ async function persistFeedAndItemsToD1(
            pub_date = excluded.pub_date,
            content = excluded.content`
       )
-      .bind(feedId, item.title, item.url, item.rawPubDate || fetchedAtIso, item.summary || '')
+      .bind(feedId, item.title, item.url, item.rawPubDate || null, item.summary || '')
       .run()
       .catch(() => undefined);
   }
