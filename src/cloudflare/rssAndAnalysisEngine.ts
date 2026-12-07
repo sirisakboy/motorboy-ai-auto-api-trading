@@ -492,8 +492,8 @@ function normalizeArticleTitle(title: string): string {
     .normalize('NFKC')
     .replace(/<[^>]*>/g, ' ')
     .toLocaleLowerCase()
-    .replace(/[\\p{P}\\p{S}]+/gu, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -501,13 +501,13 @@ function canonicalArticleUrl(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
     url.hash = '';
-    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, '');
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
     for (const key of [...url.searchParams.keys()]) {
       if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i.test(key)) {
         url.searchParams.delete(key);
       }
     }
-    url.pathname = url.pathname.replace(/\\/+$/, '') || '/';
+    url.pathname = url.pathname.replace(/\/+$/, '') || '/';
     return url.toString();
   } catch {
     return '';
