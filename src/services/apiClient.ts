@@ -201,6 +201,8 @@ function mapRssItemToArticle(
     summary: item.description ? item.description.replace(/<[^>]*>?/gm, '').slice(0, 160) + '...' : undefined,
     isCurated: false,
     fetchedAt: new Date().toISOString(),
+    publishedAt: item.pubDate || undefined,
+    stale: !!item.pubDate && Number.isFinite(Date.parse(item.pubDate)) && Date.now() - Date.parse(item.pubDate) > 36 * 60 * 60 * 1000,
   };
 }
 
@@ -945,7 +947,7 @@ export async function fetchMitradeLiveNews(): Promise<NewsArticle[]> {
 }
 
 /**
- * Fetch real-time market and financial news from MSN Money, Yahoo World News, Mitrade, and Global Feeds
+ * Fetch news from the central Cloudflare RSS registry plus existing provider fallbacks.
  */
 export async function fetchNews(): Promise<NewsArticle[]> {
   const articles: NewsArticle[] = [];
@@ -953,9 +955,9 @@ export async function fetchNews(): Promise<NewsArticle[]> {
 
   // Curated fallback pool — tagged isCurated:true so UI can badge "ข้อมูลสำรอง".
   // Shown only to fill gaps when live feeds fail, sorted AFTER live items.
-  const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
-  const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
-  const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
+  const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
+  const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
+  const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
 
   // Fetch all live groups in parallel (crypto, yahoo, macro, thai, mitrade)
   const yahooPromise = fetchYahooWorldNews();
@@ -975,7 +977,7 @@ export async function fetchNews(): Promise<NewsArticle[]> {
   if (yahooResults.status === 'fulfilled') {
     articles.push(...yahooResults.value.map((a) => ({ fetchedAt: nowIso, isCurated: false, ...a })));
   } else {
-    articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso })));
+    articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso })));
   }
 
   if (mitradeResults.status === 'fulfilled' && mitradeResults.value.length > 0) {
@@ -1015,17 +1017,12 @@ export async function fetchNews(): Promise<NewsArticle[]> {
     dedupedArticles.push({ ...a, id: finalId });
   }
 
-  // Sort: live first, curated fallback last; then by category priority
-  const catRank = (a: NewsArticle) => {
-    if (a.category === 'MSN_MONEY') return 0;
-    if (a.category === 'MITRADE') return 1;
-    if (a.category === 'YAHOO_WORLD') return 2;
-    if (a.category === 'MACRO') return 3;
-    return 4;
-  };
+  // Keep live reports first, then order by publication time rather than fixed category priority.
   dedupedArticles.sort((a, b) => {
     if (!!a.isCurated !== !!b.isCurated) return a.isCurated ? 1 : -1;
-    return catRank(a) - catRank(b);
+    const aTime = Date.parse(a.publishedAt || a.fetchedAt || '') || 0;
+    const bTime = Date.parse(b.publishedAt || b.fetchedAt || '') || 0;
+    return bTime - aTime;
   });
 
   return dedupedArticles;

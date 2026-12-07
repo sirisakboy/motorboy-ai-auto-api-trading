@@ -9,6 +9,7 @@ import type {
   CloudflareAiStatus,
   DoubleCheckAnalysisRecord,
   NewsArticle,
+  NewsCategory,
   RssFeedRecord,
   Sentiment,
 } from '../types';
@@ -20,6 +21,7 @@ import {
   shouldTryFallbackModel,
 } from '../server/geminiConfig';
 import { categorizeHeadlinesHeuristic } from '../services/headlineCategorizationService';
+import { inferNewsCategory } from '../services/newsTaxonomy';
 import {
   CF_FALLBACK_MODEL,
   CF_LLAMA3_MODEL,
@@ -76,6 +78,22 @@ export const DEFAULT_RSS_FEEDS: ReadonlyArray<RssFeedRecord> = [
   { id: 10, name: 'Kaohoon', url: 'https://www.kaohoon.com/feed', category: 'MSN_MONEY', isEnabled: true },
 ];
 
+/**
+ * Expanded informational news catalogue. This is consumed only by /api/news-intelligence
+ * and is deliberately isolated from the legacy /api/rss + background analysis workflow.
+ */
+export const NEWS_INTELLIGENCE_FEEDS: ReadonlyArray<RssFeedRecord> = [
+  ...DEFAULT_RSS_FEEDS.map((feed) => ({ ...feed })),
+  { id: 11, name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', category: 'GLOBAL', isEnabled: true },
+  { id: 12, name: 'BBC Asia Pacific', url: 'https://feeds.bbci.co.uk/news/world/asia/rss.xml', category: 'ASIA', isEnabled: true },
+  { id: 13, name: 'The Guardian World', url: 'https://www.theguardian.com/world/rss', category: 'GLOBAL', isEnabled: true },
+  { id: 14, name: 'Al Jazeera English', url: 'https://www.aljazeera.com/xml/rss/all.xml', category: 'GLOBAL', isEnabled: true },
+  { id: 15, name: 'Federal Reserve Monetary Policy', url: 'https://www.federalreserve.gov/feeds/press_monetary.xml', category: 'CENTRAL_BANKS', isEnabled: true },
+  { id: 16, name: 'European Central Bank Press', url: 'https://www.bankingsupervision.europa.eu/rss/press.html', category: 'CENTRAL_BANKS', isEnabled: true },
+  { id: 17, name: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', category: 'TECHNOLOGY_AI', isEnabled: true },
+  { id: 18, name: 'US EIA Today in Energy', url: 'https://www.eia.gov/rss/todayinenergy.xml', category: 'ENERGY_COMMODITIES', isEnabled: true },
+];
+
 const CURATED_FALLBACK_RSS_ARTICLES: ReadonlyArray<NewsArticle> = [
   {
     id: 'rss-curated-th-1',
@@ -125,12 +143,14 @@ interface CachedRssBundle {
 }
 
 let memoryRssCache: CachedRssBundle | null = null;
+let memoryNewsIntelligenceCache: CachedRssBundle | null = null;
 const memoryCustomFeeds: RssFeedRecord[] = [];
 const memoryAnalysisHistory: DoubleCheckAnalysisRecord[] = [];
 const initializedDbs = new WeakSet<object>();
 
 export function resetRssAndAnalysisMemoryForTest(): void {
   memoryRssCache = null;
+  memoryNewsIntelligenceCache = null;
   memoryCustomFeeds.length = 0;
   memoryAnalysisHistory.length = 0;
 }
@@ -245,9 +265,9 @@ export function inferHeadlineSentiment(title: string, summary = ''): Sentiment {
 }
 
 function formatThaiRelativeTime(pubDateRaw: string): string {
-  if (!pubDateRaw) return 'เมื่อสักครู่';
+  if (!pubDateRaw) return 'ไม่ระบุเวลา';
   const parsed = new Date(pubDateRaw);
-  if (Number.isNaN(parsed.getTime())) return 'เมื่อสักครู่';
+  if (Number.isNaN(parsed.getTime())) return 'ไม่ระบุเวลา';
   const diffMin = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 60_000));
   if (diffMin < 2) return 'เมื่อสักครู่';
   if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
@@ -256,13 +276,14 @@ function formatThaiRelativeTime(pubDateRaw: string): string {
   return `${Math.floor(diffHr / 24)} วันที่แล้ว`;
 }
 
-function makeDeterministicArticleId(sourceName: string, idx: number, title: string): string {
+function makeDeterministicArticleId(sourceName: string, title: string, link: string): string {
   const slug = sourceName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'rss';
+  const identity = `${sourceName}| ${link || title}`.toLocaleLowerCase();
   let hash = 0;
-  for (let i = 0; i < title.length; i += 1) {
-    hash = ((hash << 5) - hash + title.charCodeAt(i)) | 0;
+  for (let i = 0; i < identity.length; i += 1) {
+    hash = ((hash << 5) - hash + identity.charCodeAt(i)) | 0;
   }
-  return `edge-${slug}-${idx}-${Math.abs(hash).toString(36)}`;
+  return `edge-${slug}-${Math.abs(hash).toString(36)}`;
 }
 
 export interface ParsedRssItemWithRawDate extends NewsArticle {
@@ -289,11 +310,14 @@ export function parseRssOrAtomXml(
     if (!title) continue;
 
     const rawLink = extractTagContent(block, 'link') || extractAtomHref(block) || feed.url;
-    const pubDate =
+    const rawPubDate =
       extractTagContent(block, 'pubDate') ||
       extractTagContent(block, 'published') ||
-      extractTagContent(block, 'updated') ||
-      nowIso;
+      extractTagContent(block, 'updated');
+    const publishedMs = rawPubDate ? Date.parse(rawPubDate) : Number.NaN;
+    const hasValidPublishedAt =
+      Number.isFinite(publishedMs) && publishedMs <= Date.now() + 5 * 60 * 1000;
+    const publishedAt = hasValidPublishedAt ? new Date(publishedMs).toISOString() : undefined;
     const rawDesc =
       extractTagContent(block, 'description') ||
       extractTagContent(block, 'summary') ||
@@ -301,19 +325,22 @@ export function parseRssOrAtomXml(
       '';
     const summary = rawDesc ? (rawDesc.length > 180 ? `${rawDesc.slice(0, 177)}...` : rawDesc) : undefined;
     const sentiment = inferHeadlineSentiment(title, summary);
+    const articleUrl = rawLink.startsWith('http') ? rawLink : feed.url;
 
     const draft: ParsedRssItemWithRawDate = {
-      id: makeDeterministicArticleId(feed.name, i, title),
+      id: makeDeterministicArticleId(feed.name, title, articleUrl),
       title,
       source: feed.name,
-      time: formatThaiRelativeTime(pubDate),
-      url: rawLink.startsWith('http') ? rawLink : feed.url,
+      time: publishedAt ? formatThaiRelativeTime(publishedAt) : 'ไม่ระบุเวลา',
+      url: articleUrl,
       sentiment,
-      category: feed.category || 'MACRO',
+      category: inferNewsCategory(title, summary, feed.category || 'ECONOMY'),
       summary,
       isCurated: false,
       fetchedAt: nowIso,
-      rawPubDate: pubDate,
+      publishedAt,
+      stale: publishedAt ? Date.now() - publishedMs > 36 * 60 * 60 * 1000 : false,
+      rawPubDate: publishedAt ? rawPubDate : undefined,
     };
     draft.impact = categorizeHeadlinesHeuristic(draft);
     articles.push(draft);
@@ -351,6 +378,11 @@ export function validateExternalFeedUrl(rawUrl: string): string | null {
 }
 
 async function loadConfiguredFeeds(db?: D1DatabaseLike): Promise<RssFeedRecord[]> {
+  const registry = new Map<string, RssFeedRecord>();
+  for (const feed of [...DEFAULT_RSS_FEEDS, ...memoryCustomFeeds]) {
+    registry.set(feed.url, { ...feed });
+  }
+
   if (db) {
     try {
       await ensureD1Schema(db);
@@ -358,21 +390,25 @@ async function loadConfiguredFeeds(db?: D1DatabaseLike): Promise<RssFeedRecord[]
         .prepare(`SELECT id, url, title, category, last_fetched_at FROM rss_feeds ORDER BY id ASC`)
         .all<Record<string, unknown>>();
       const rows = Array.isArray(res?.results) ? res.results : [];
-      if (rows.length > 0) {
-        return rows.map((r, idx) => ({
-          id: typeof r.id === 'number' ? r.id : idx + 1,
-          name: String(r.title || 'RSS'),
-          url: String(r.url || ''),
-          category: (String(r.category || 'MACRO') as NewsArticle['category']),
+      rows.forEach((r, idx) => {
+        const url = String(r.url || '');
+        if (!url) return;
+        const previous = registry.get(url);
+        registry.set(url, {
+          id: typeof r.id === 'number' ? r.id : previous?.id || idx + 1,
+          name: String(r.title || previous?.name || 'RSS'),
+          url,
+          category: (String(r.category || previous?.category || 'ECONOMY') as NewsCategory),
           isEnabled: true,
           lastFetchedAt: typeof r.last_fetched_at === 'string' ? r.last_fetched_at : null,
-        }));
-      }
+        });
+      });
     } catch {
-      // Fallback to default feeds
+      // Keep the in-code registry available when D1 is unavailable.
     }
   }
-  return [...DEFAULT_RSS_FEEDS, ...memoryCustomFeeds];
+
+  return [...registry.values()];
 }
 
 async function loadFreshD1CachedRss(
@@ -402,7 +438,7 @@ async function loadFreshD1CachedRss(
         id: Number(f.id) || 0,
         name: String(f.title || 'RSS'),
         url: String(f.url || ''),
-        category: String(f.category || 'MACRO') as NewsArticle['category'],
+        category: String(f.category || 'MACRO') as NewsCategory,
         lastFetchedAt: tsStr,
       };
       sources.push(rec);
@@ -412,12 +448,12 @@ async function loadFreshD1CachedRss(
     if (freshestMs === 0) return null;
 
     const itemsRes = await db
-      .prepare(`SELECT id, feed_id, title, link, pub_date, content FROM rss_items ORDER BY id DESC LIMIT 40`)
+      .prepare(`SELECT id, feed_id, title, link, pub_date, content FROM rss_items ORDER BY id DESC LIMIT 120`)
       .all<Record<string, unknown>>();
     const itemRows = Array.isArray(itemsRes?.results) ? itemsRes.results : [];
     if (itemRows.length === 0) return null;
 
-    const articles: NewsArticle[] = itemRows.map((row, idx) => {
+    const articles: NewsArticle[] = itemRows.filter((row) => feedMap.has(Number(row.feed_id))).map((row, idx) => {
       const feedInfo = feedMap.get(Number(row.feed_id));
       const title = String(row.title || '');
       const content = typeof row.content === 'string' ? row.content : undefined;
@@ -429,10 +465,12 @@ async function loadFreshD1CachedRss(
         time: formatThaiRelativeTime(typeof row.pub_date === 'string' ? row.pub_date : ''),
         url: String(row.link || feedInfo?.url || ''),
         sentiment,
-        category: feedInfo?.category || 'MACRO',
+        category: inferNewsCategory(title, content, feedInfo?.category || 'ECONOMY'),
         summary: content,
         isCurated: false,
         fetchedAt: new Date(freshestMs).toISOString(),
+        publishedAt: typeof row.pub_date === 'string' ? row.pub_date : undefined,
+        stale: typeof row.pub_date === 'string' && Number.isFinite(Date.parse(row.pub_date)) && Date.now() - Date.parse(row.pub_date) > 36 * 60 * 60 * 1000,
       };
       art.impact = categorizeHeadlinesHeuristic(art);
       return art;
@@ -449,13 +487,47 @@ async function loadFreshD1CachedRss(
   }
 }
 
+function normalizeArticleTitle(title: string): string {
+  return title
+    .normalize('NFKC')
+    .replace(/<[^>]*>/g, ' ')
+    .toLocaleLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function canonicalArticleUrl(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    url.hash = '';
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref_src)$/i.test(key)) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
 function dedupeArticles(list: NewsArticle[]): NewsArticle[] {
-  const seen = new Set<string>();
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
   const out: NewsArticle[] = [];
+
   for (const item of list) {
-    const key = (item.title || '').trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
+    const urlKey = canonicalArticleUrl(item.url);
+    const titleKey = normalizeArticleTitle(item.title || '');
+    const duplicateByUrl = Boolean(urlKey && seenUrls.has(urlKey));
+    const duplicateByTitle = titleKey.length >= 18 && seenTitles.has(titleKey);
+    if (!titleKey || duplicateByUrl || duplicateByTitle) continue;
+
+    if (urlKey) seenUrls.add(urlKey);
+    if (titleKey.length >= 18) seenTitles.add(titleKey);
     out.push(item);
   }
   return out;
@@ -493,6 +565,61 @@ async function fetchSingleFeedXml(
   }
 }
 
+/**
+ * Read-only expanded news feed. It has its own memory cache and never triggers
+ * the legacy AI double-check or trading-history pipeline.
+ */
+export async function fetchNewsIntelligenceFeeds(
+  options: { forceRefresh?: boolean } = {}
+): Promise<{
+  articles: NewsArticle[];
+  sources: RssFeedRecord[];
+  cached: boolean;
+  fetchedAt: string;
+  cacheTtlSec: number;
+}> {
+  const now = Date.now();
+  if (!options.forceRefresh && memoryNewsIntelligenceCache && memoryNewsIntelligenceCache.expiresAt > now) {
+    return {
+      articles: memoryNewsIntelligenceCache.articles,
+      sources: memoryNewsIntelligenceCache.sources,
+      cached: true,
+      fetchedAt: memoryNewsIntelligenceCache.fetchedAt,
+      cacheTtlSec: RSS_CACHE_TTL_SEC,
+    };
+  }
+
+  const settled = await Promise.allSettled(
+    NEWS_INTELLIGENCE_FEEDS.map((feed) => fetchSingleFeedXml(feed, 4))
+  );
+  const fetchedAt = new Date().toISOString();
+  const articles: NewsArticle[] = [];
+  const sources: RssFeedRecord[] = [];
+
+  for (const result of settled) {
+    if (result.status !== 'fulfilled') continue;
+    const { feed, articles: feedArticles, status } = result.value;
+    articles.push(...feedArticles);
+    sources.push({ ...feed, lastFetchedAt: fetchedAt, lastStatus: status });
+  }
+
+  const bundle: CachedRssBundle = {
+    articles: dedupeArticles(articles),
+    sources,
+    fetchedAt,
+    expiresAt: now + RSS_CACHE_TTL_MS,
+  };
+  memoryNewsIntelligenceCache = bundle;
+
+  return {
+    articles: bundle.articles,
+    sources: bundle.sources,
+    cached: false,
+    fetchedAt,
+    cacheTtlSec: RSS_CACHE_TTL_SEC,
+  };
+}
+
 async function persistFeedAndItemsToD1(
   db: D1DatabaseLike,
   feed: RssFeedRecord,
@@ -528,7 +655,7 @@ async function persistFeedAndItemsToD1(
            pub_date = excluded.pub_date,
            content = excluded.content`
       )
-      .bind(feedId, item.title, item.url, item.rawPubDate || fetchedAtIso, item.summary || '')
+      .bind(feedId, item.title, item.url, item.rawPubDate || null, item.summary || '')
       .run()
       .catch(() => undefined);
   }
@@ -1076,8 +1203,18 @@ export async function handleRssApiRequest(
       'PROJECT_EXPANSION',
       'YAHOO_WORLD',
       'MITRADE',
+      'THAILAND',
+      'ASIA',
+      'GLOBAL',
+      'CENTRAL_BANKS',
+      'ECONOMY',
+      'CORPORATE',
+      'FOREX_MACRO',
+      'ENERGY_COMMODITIES',
+      'GEOPOLITICS',
+      'TECHNOLOGY_AI',
     ]);
-    const category = (validCategories.has(rawCat) ? rawCat : 'MACRO') as NewsArticle['category'];
+    const category = (validCategories.has(rawCat) ? rawCat : 'MACRO') as NewsCategory;
 
     const safeUrl = validateExternalFeedUrl(rawUrl);
     if (!title || !safeUrl) {

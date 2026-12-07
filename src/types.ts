@@ -124,6 +124,35 @@ export interface ProjectDetails {
   targetBeneficiaries: string[];
 }
 
+export type NewsCategory =
+  | 'MSN_MONEY'
+  | 'CRYPTO'
+  | 'FOREX'
+  | 'MACRO'
+  | 'PROJECT_EXPANSION'
+  | 'YAHOO_WORLD'
+  | 'MITRADE'
+  | 'THAILAND'
+  | 'ASIA'
+  | 'GLOBAL'
+  | 'CENTRAL_BANKS'
+  | 'ECONOMY'
+  | 'CORPORATE'
+  | 'FOREX_MACRO'
+  | 'ENERGY_COMMODITIES'
+  | 'GEOPOLITICS'
+  | 'TECHNOLOGY_AI';
+
+export interface RssFeedRecord {
+  id?: number;
+  name: string;
+  url: string;
+  category: NewsCategory;
+  isEnabled?: boolean;
+  lastFetchedAt?: string | null;
+  lastStatus?: number;
+}
+
 export interface NewsArticle {
   id: string;
   title: string;
@@ -131,12 +160,14 @@ export interface NewsArticle {
   time: string;
   url: string;
   sentiment: Sentiment;
-  category?: 'MSN_MONEY' | 'CRYPTO' | 'FOREX' | 'MACRO' | 'PROJECT_EXPANSION' | 'YAHOO_WORLD' | 'MITRADE';
+  category?: NewsCategory;
   impact?: 'HIGH' | 'MEDIUM' | 'LOW';
   summary?: string;
   projectDetails?: ProjectDetails;
   isCurated?: boolean;
   fetchedAt?: string;
+  publishedAt?: string;
+  stale?: boolean;
 }
 
 export interface MarketHoursInfo {

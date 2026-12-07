@@ -8,7 +8,12 @@
     "start": "node server.ts",
     "build": "tsc --noEmit && vite build",
     "lint": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "typecheck:news": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --moduleResolution bundler --jsx react-jsx --lib ES2022,DOM src/services/newsTaxonomy.ts src/components/NewsIntelligenceLayout.tsx",
+    "test:news": "vitest run src/services/newsTaxonomy.test.ts",
+    "build:web": "vite build"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
@@ -18,7 +23,8 @@
     "lucide-react": "^1.16.0",
     "openai": "^7.47.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
@@ -29,6 +35,10 @@
     "tailwindcss": "^4.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.6.3",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "jsdom": "^30.1.3",
+    "vitest": "^3.2.7"
   }
 }
