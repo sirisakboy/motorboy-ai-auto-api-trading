@@ -1112,7 +1112,7 @@ export async function handleRssApiRequest(
       'GEOPOLITICS',
       'TECHNOLOGY_AI',
     ]);
-    const category = (validCategories.has(rawCat) ? rawCat : 'MACRO') as NewsArticle['category'];
+    const category = (validCategories.has(rawCat) ? rawCat : 'MACRO') as NewsCategory;
 
     const safeUrl = validateExternalFeedUrl(rawUrl);
     if (!title || !safeUrl) {
