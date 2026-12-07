@@ -70,12 +70,20 @@ export const DEFAULT_RSS_FEEDS: ReadonlyArray<RssFeedRecord> = [
   { id: 2, name: 'Cointelegraph', url: 'https://cointelegraph.com/rss', category: 'CRYPTO', isEnabled: true },
   { id: 3, name: 'Decrypt', url: 'https://decrypt.co/feed', category: 'CRYPTO', isEnabled: true },
   { id: 4, name: 'The Block', url: 'https://www.theblock.co/rss.xml', category: 'CRYPTO', isEnabled: true },
-  { id: 5, name: 'Yahoo Top Stories', url: 'https://finance.yahoo.com/rss/topstories', category: 'GLOBAL', isEnabled: true },
-  { id: 6, name: 'Yahoo Finance World', url: 'https://finance.yahoo.com/news/rssindex', category: 'CORPORATE', isEnabled: true },
-  { id: 7, name: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', category: 'ECONOMY', isEnabled: true },
-  { id: 8, name: 'CNBC Top News', url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', category: 'CORPORATE', isEnabled: true },
-  { id: 9, name: 'Bangkok Post Business', url: 'https://www.bangkokpost.com/rss/data/business.xml', category: 'THAILAND', isEnabled: true },
-  { id: 10, name: 'Kaohoon', url: 'https://www.kaohoon.com/feed', category: 'THAILAND', isEnabled: true },
+  { id: 5, name: 'Yahoo Top Stories', url: 'https://finance.yahoo.com/rss/topstories', category: 'YAHOO_WORLD', isEnabled: true },
+  { id: 6, name: 'Yahoo Finance World', url: 'https://finance.yahoo.com/news/rssindex', category: 'YAHOO_WORLD', isEnabled: true },
+  { id: 7, name: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', category: 'MACRO', isEnabled: true },
+  { id: 8, name: 'CNBC Top News', url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', category: 'MACRO', isEnabled: true },
+  { id: 9, name: 'Bangkok Post Business', url: 'https://www.bangkokpost.com/rss/data/business.xml', category: 'MSN_MONEY', isEnabled: true },
+  { id: 10, name: 'Kaohoon', url: 'https://www.kaohoon.com/feed', category: 'MSN_MONEY', isEnabled: true },
+];
+
+/**
+ * Expanded informational news catalogue. This is consumed only by /api/news-intelligence
+ * and is deliberately isolated from the legacy /api/rss + background analysis workflow.
+ */
+export const NEWS_INTELLIGENCE_FEEDS: ReadonlyArray<RssFeedRecord> = [
+  ...DEFAULT_RSS_FEEDS.map((feed) => ({ ...feed })),
   { id: 11, name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', category: 'GLOBAL', isEnabled: true },
   { id: 12, name: 'BBC Asia Pacific', url: 'https://feeds.bbci.co.uk/news/world/asia/rss.xml', category: 'ASIA', isEnabled: true },
   { id: 13, name: 'The Guardian World', url: 'https://www.theguardian.com/world/rss', category: 'GLOBAL', isEnabled: true },
@@ -137,12 +145,14 @@ interface CachedRssBundle {
 }
 
 let memoryRssCache: CachedRssBundle | null = null;
+let memoryNewsIntelligenceCache: CachedRssBundle | null = null;
 const memoryCustomFeeds: RssFeedRecord[] = [];
 const memoryAnalysisHistory: DoubleCheckAnalysisRecord[] = [];
 const initializedDbs = new WeakSet<object>();
 
 export function resetRssAndAnalysisMemoryForTest(): void {
   memoryRssCache = null;
+  memoryNewsIntelligenceCache = null;
   memoryCustomFeeds.length = 0;
   memoryAnalysisHistory.length = 0;
 }
@@ -516,6 +526,61 @@ async function fetchSingleFeedXml(
   } catch {
     return { feed, articles: [], status: 504 };
   }
+}
+
+/**
+ * Read-only expanded news feed. It has its own memory cache and never triggers
+ * the legacy AI double-check or trading-history pipeline.
+ */
+export async function fetchNewsIntelligenceFeeds(
+  options: { forceRefresh?: boolean } = {}
+): Promise<{
+  articles: NewsArticle[];
+  sources: RssFeedRecord[];
+  cached: boolean;
+  fetchedAt: string;
+  cacheTtlSec: number;
+}> {
+  const now = Date.now();
+  if (!options.forceRefresh && memoryNewsIntelligenceCache && memoryNewsIntelligenceCache.expiresAt > now) {
+    return {
+      articles: memoryNewsIntelligenceCache.articles,
+      sources: memoryNewsIntelligenceCache.sources,
+      cached: true,
+      fetchedAt: memoryNewsIntelligenceCache.fetchedAt,
+      cacheTtlSec: RSS_CACHE_TTL_SEC,
+    };
+  }
+
+  const settled = await Promise.allSettled(
+    NEWS_INTELLIGENCE_FEEDS.map((feed) => fetchSingleFeedXml(feed, 4))
+  );
+  const fetchedAt = new Date().toISOString();
+  const articles: NewsArticle[] = [];
+  const sources: RssFeedRecord[] = [];
+
+  for (const result of settled) {
+    if (result.status !== 'fulfilled') continue;
+    const { feed, articles: feedArticles, status } = result.value;
+    articles.push(...feedArticles);
+    sources.push({ ...feed, lastFetchedAt: fetchedAt, lastStatus: status });
+  }
+
+  const bundle: CachedRssBundle = {
+    articles: dedupeArticles(articles),
+    sources,
+    fetchedAt,
+    expiresAt: now + RSS_CACHE_TTL_MS,
+  };
+  memoryNewsIntelligenceCache = bundle;
+
+  return {
+    articles: bundle.articles,
+    sources: bundle.sources,
+    cached: false,
+    fetchedAt,
+    cacheTtlSec: RSS_CACHE_TTL_SEC,
+  };
 }
 
 async function persistFeedAndItemsToD1(
