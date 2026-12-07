@@ -200,8 +200,10 @@ export const NewsIntelligenceLayout: React.FC = () => {
                   <span className="text-slate-500">{article.source}</span>
                   {article.stale ? (
                     <span className="rounded-md border border-amber-300/20 bg-amber-300/5 px-1.5 py-0.5 text-amber-200">ข่าวเก่า</span>
-                  ) : (
+                  ) : article.publishedAt ? (
                     <span className="rounded-md border border-emerald-300/20 bg-emerald-300/5 px-1.5 py-0.5 text-emerald-200">อยู่ในช่วงสด</span>
+                  ) : (
+                    <span className="rounded-md border border-white/10 px-1.5 py-0.5 text-slate-500">ไม่ระบุเวลา</span>
                   )}
                   <span className="ml-auto text-slate-500">{formatDate(article.publishedAt)}</span>
                 </div>
@@ -234,7 +236,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
                 <div key={source.url} className="flex items-start justify-between gap-2 border-b border-white/5 pb-2 last:border-0 last:pb-0">
                   <div className="min-w-0">
                     <p className="truncate text-[11px] text-slate-300">{source.name}</p>
-                    <p className="mt-0.5 text-[10px] text-slate-500">{source.lastFetchedAt ? formatDate(source.lastFetchedAt) : 'ยังไม่เคยดึงข้อมูล'}</p>
+                    <p className="mt-0.5 text-[10px] text-slate-500">{source.lastFetchedAt ? `ตรวจล่าสุด ${formatDate(source.lastFetchedAt)}` : 'ยังไม่เคยตรวจ'}</p>
                   </div>
                   <span className={`shrink-0 text-[10px] ${source.lastStatus === 200 ? 'text-emerald-300' : source.lastStatus ? 'text-amber-300' : 'text-slate-500'}`}>
                     {source.lastStatus ? `HTTP ${source.lastStatus}` : 'รอสถานะ'}
