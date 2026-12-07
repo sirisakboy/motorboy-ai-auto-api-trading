@@ -265,7 +265,7 @@ export function inferHeadlineSentiment(title: string, summary = ''): Sentiment {
 }
 
 function formatThaiRelativeTime(pubDateRaw: string): string {
-  if (!pubDateRaw) return 'เมื่อสักครู่';
+  if (!pubDateRaw) return 'ไม่ระบุเวลา';
   const parsed = new Date(pubDateRaw);
   if (Number.isNaN(parsed.getTime())) return 'เมื่อสักครู่';
   const diffMin = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 60_000));
