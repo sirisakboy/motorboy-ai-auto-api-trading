@@ -276,13 +276,14 @@ function formatThaiRelativeTime(pubDateRaw: string): string {
   return `${Math.floor(diffHr / 24)} วันที่แล้ว`;
 }
 
-function makeDeterministicArticleId(sourceName: string, idx: number, title: string): string {
+function makeDeterministicArticleId(sourceName: string, title: string, link: string): string {
   const slug = sourceName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'rss';
+  const identity = `${sourceName}| ${link || title}`.toLocaleLowerCase();
   let hash = 0;
-  for (let i = 0; i < title.length; i += 1) {
-    hash = ((hash << 5) - hash + title.charCodeAt(i)) | 0;
+  for (let i = 0; i < identity.length; i += 1) {
+    hash = ((hash << 5) - hash + identity.charCodeAt(i)) | 0;
   }
-  return `edge-${slug}-${idx}-${Math.abs(hash).toString(36)}`;
+  return `edge-${slug}-${Math.abs(hash).toString(36)}`;
 }
 
 export interface ParsedRssItemWithRawDate extends NewsArticle {
@@ -313,7 +314,10 @@ export function parseRssOrAtomXml(
       extractTagContent(block, 'pubDate') ||
       extractTagContent(block, 'published') ||
       extractTagContent(block, 'updated');
-    const pubDate = rawPubDate || nowIso;
+    const publishedMs = rawPubDate ? Date.parse(rawPubDate) : Number.NaN;
+    const hasValidPublishedAt =
+      Number.isFinite(publishedMs) && publishedMs <= Date.now() + 5 * 60 * 1000;
+    const publishedAt = hasValidPublishedAt ? new Date(publishedMs).toISOString() : undefined;
     const rawDesc =
       extractTagContent(block, 'description') ||
       extractTagContent(block, 'summary') ||
@@ -321,21 +325,22 @@ export function parseRssOrAtomXml(
       '';
     const summary = rawDesc ? (rawDesc.length > 180 ? `${rawDesc.slice(0, 177)}...` : rawDesc) : undefined;
     const sentiment = inferHeadlineSentiment(title, summary);
+    const articleUrl = rawLink.startsWith('http') ? rawLink : feed.url;
 
     const draft: ParsedRssItemWithRawDate = {
-      id: makeDeterministicArticleId(feed.name, i, title),
+      id: makeDeterministicArticleId(feed.name, title, articleUrl),
       title,
       source: feed.name,
-      time: formatThaiRelativeTime(pubDate),
-      url: rawLink.startsWith('http') ? rawLink : feed.url,
+      time: publishedAt ? formatThaiRelativeTime(publishedAt) : 'ไม่ระบุเวลา',
+      url: articleUrl,
       sentiment,
       category: inferNewsCategory(title, summary, feed.category || 'ECONOMY'),
       summary,
       isCurated: false,
       fetchedAt: nowIso,
-      publishedAt: rawPubDate || undefined,
-      stale: rawPubDate ? Number.isFinite(Date.parse(rawPubDate)) && Date.now() - Date.parse(rawPubDate) > 36 * 60 * 60 * 1000 : false,
-      rawPubDate: rawPubDate || undefined,
+      publishedAt,
+      stale: publishedAt ? Date.now() - publishedMs > 36 * 60 * 60 * 1000 : false,
+      rawPubDate: publishedAt ? rawPubDate : undefined,
     };
     draft.impact = categorizeHeadlinesHeuristic(draft);
     articles.push(draft);
