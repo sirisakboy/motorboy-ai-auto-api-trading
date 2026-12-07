@@ -202,6 +202,7 @@ function mapRssItemToArticle(
     isCurated: false,
     fetchedAt: new Date().toISOString(),
     publishedAt: item.pubDate || undefined,
+    stale: !!item.pubDate && Number.isFinite(Date.parse(item.pubDate)) && Date.now() - Date.parse(item.pubDate) > 36 * 60 * 60 * 1000,
   };
 }
 
@@ -978,9 +979,9 @@ export async function fetchNews(): Promise<NewsArticle[]> {
 
   // Curated fallback pool — tagged isCurated:true so UI can badge "ข้อมูลสำรอง".
   // Shown only to fill gaps when live feeds fail, sorted AFTER live items.
-  const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
-  const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
-  const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
+  const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
+  const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
+  const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
 
   // Fetch all live groups in parallel (crypto, yahoo, macro, thai, mitrade)
   const centralPromise = fetchCentralNews();
@@ -1006,7 +1007,7 @@ export async function fetchNews(): Promise<NewsArticle[]> {
   if (yahooResults.status === 'fulfilled') {
     articles.push(...yahooResults.value.map((a) => ({ fetchedAt: nowIso, isCurated: false, ...a })));
   } else {
-    articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso })));
+    articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso })));
   }
 
   if (mitradeResults.status === 'fulfilled' && mitradeResults.value.length > 0) {
