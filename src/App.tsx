@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, Sparkles, X, Star, History, Radio } from 'lucide-react';
 import { signOut, User } from 'firebase/auth';
 import { auth, db } from './firebase';
@@ -50,7 +50,9 @@ import { ForeignStockCard } from './components/ForeignStockCard';
 import { PriceChartCanvas } from './components/PriceChartCanvas';
 import { MarketHoursCard } from './components/MarketHoursCard';
 import { NewsCard } from './components/NewsCard';
-import { NewsIntelligenceLayout } from './components/NewsIntelligenceLayout';
+const NewsIntelligenceLayout = lazy(() =>
+  import('./components/NewsIntelligenceLayout').then((module) => ({ default: module.NewsIntelligenceLayout }))
+);
 import { ApiStatusCard } from './components/ApiStatusCard';
 import { SignalDetailModal } from './components/SignalDetailModal';
 import { ForexDetailModal } from './components/ForexDetailModal';
@@ -1536,7 +1538,13 @@ export const App: React.FC = () => {
                   </button>
                 </div>
                 <div className="p-3 sm:p-4 overflow-y-auto flex-1 space-y-4">
-                  <NewsIntelligenceLayout />
+                  <Suspense fallback={
+                    <div className="min-h-[280px] rounded-xl border border-white/10 bg-[#0b1120] p-6 text-center text-xs text-slate-400">
+                      กำลังโหลดศูนย์ข่าว...
+                    </div>
+                  }>
+                    <NewsIntelligenceLayout />
+                  </Suspense>
                   <NewsCard
                     articles={newsList}
                     signals={signals}
