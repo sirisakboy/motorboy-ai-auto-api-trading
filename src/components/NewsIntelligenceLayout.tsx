@@ -74,8 +74,11 @@ export const NewsIntelligenceLayout: React.FC = () => {
   const formatDate = (value?: string) => {
     if (!value || !Number.isFinite(Date.parse(value))) return 'เวลาเผยแพร่ไม่ระบุ';
     return new Date(value).toLocaleString('th-TH', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
       timeZone: 'Asia/Bangkok',
     });
   };
