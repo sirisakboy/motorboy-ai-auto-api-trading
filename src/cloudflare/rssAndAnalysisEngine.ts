@@ -20,6 +20,7 @@ import {
   shouldTryFallbackModel,
 } from '../server/geminiConfig';
 import { categorizeHeadlinesHeuristic } from '../services/headlineCategorizationService';
+import { inferNewsCategory } from '../services/newsTaxonomy';
 import {
   CF_FALLBACK_MODEL,
   CF_LLAMA3_MODEL,
@@ -68,12 +69,22 @@ export const DEFAULT_RSS_FEEDS: ReadonlyArray<RssFeedRecord> = [
   { id: 2, name: 'Cointelegraph', url: 'https://cointelegraph.com/rss', category: 'CRYPTO', isEnabled: true },
   { id: 3, name: 'Decrypt', url: 'https://decrypt.co/feed', category: 'CRYPTO', isEnabled: true },
   { id: 4, name: 'The Block', url: 'https://www.theblock.co/rss.xml', category: 'CRYPTO', isEnabled: true },
-  { id: 5, name: 'Yahoo Top Stories', url: 'https://finance.yahoo.com/rss/topstories', category: 'YAHOO_WORLD', isEnabled: true },
-  { id: 6, name: 'Yahoo Finance World', url: 'https://finance.yahoo.com/news/rssindex', category: 'YAHOO_WORLD', isEnabled: true },
-  { id: 7, name: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', category: 'MACRO', isEnabled: true },
-  { id: 8, name: 'CNBC Top News', url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', category: 'MACRO', isEnabled: true },
-  { id: 9, name: 'Bangkok Post Business', url: 'https://www.bangkokpost.com/rss/data/business.xml', category: 'MSN_MONEY', isEnabled: true },
-  { id: 10, name: 'Kaohoon', url: 'https://www.kaohoon.com/feed', category: 'MSN_MONEY', isEnabled: true },
+  { id: 5, name: 'Yahoo Top Stories', url: 'https://finance.yahoo.com/rss/topstories', category: 'GLOBAL', isEnabled: true },
+  { id: 6, name: 'Yahoo Finance World', url: 'https://finance.yahoo.com/news/rssindex', category: 'CORPORATE', isEnabled: true },
+  { id: 7, name: 'BBC Business', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', category: 'ECONOMY', isEnabled: true },
+  { id: 8, name: 'CNBC Top News', url: 'https://www.cnbc.com/id/100003114/device/rss/rss.html', category: 'CORPORATE', isEnabled: true },
+  { id: 9, name: 'Bangkok Post Business', url: 'https://www.bangkokpost.com/rss/data/business.xml', category: 'THAILAND', isEnabled: true },
+  { id: 10, name: 'Kaohoon', url: 'https://www.kaohoon.com/feed', category: 'THAILAND', isEnabled: true },
+  { id: 11, name: 'BBC World', url: 'https://feeds.bbci.co.uk/news/world/rss.xml', category: 'GLOBAL', isEnabled: true },
+  { id: 12, name: 'BBC Asia Pacific', url: 'https://feeds.bbci.co.uk/news/world/asia/rss.xml', category: 'ASIA', isEnabled: true },
+  { id: 13, name: 'The Guardian World', url: 'https://www.theguardian.com/world/rss', category: 'GLOBAL', isEnabled: true },
+  { id: 14, name: 'Al Jazeera English', url: 'https://www.aljazeera.com/xml/rss/all.xml', category: 'GEOPOLITICS', isEnabled: true },
+  { id: 15, name: 'CNA Asia', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511', category: 'ASIA', isEnabled: true },
+  { id: 16, name: 'CNA Business', url: 'https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936', category: 'CORPORATE', isEnabled: true },
+  { id: 17, name: 'Federal Reserve Monetary Policy', url: 'https://www.federalreserve.gov/feeds/press_monetary.xml', category: 'CENTRAL_BANKS', isEnabled: true },
+  { id: 18, name: 'European Central Bank Press', url: 'https://www.bankingsupervision.europa.eu/rss/press.html', category: 'CENTRAL_BANKS', isEnabled: true },
+  { id: 19, name: 'BBC Technology', url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', category: 'TECHNOLOGY_AI', isEnabled: true },
+  { id: 20, name: 'US EIA Today in Energy', url: 'https://www.eia.gov/rss/todayinenergy.xml', category: 'ENERGY_COMMODITIES', isEnabled: true },
 ];
 
 const CURATED_FALLBACK_RSS_ARTICLES: ReadonlyArray<NewsArticle> = [
@@ -309,10 +320,11 @@ export function parseRssOrAtomXml(
       time: formatThaiRelativeTime(pubDate),
       url: rawLink.startsWith('http') ? rawLink : feed.url,
       sentiment,
-      category: feed.category || 'MACRO',
+      category: inferNewsCategory(title, summary, feed.category || 'ECONOMY'),
       summary,
       isCurated: false,
       fetchedAt: nowIso,
+      publishedAt: pubDate,
       rawPubDate: pubDate,
     };
     draft.impact = categorizeHeadlinesHeuristic(draft);
@@ -351,6 +363,11 @@ export function validateExternalFeedUrl(rawUrl: string): string | null {
 }
 
 async function loadConfiguredFeeds(db?: D1DatabaseLike): Promise<RssFeedRecord[]> {
+  const registry = new Map<string, RssFeedRecord>();
+  for (const feed of [...DEFAULT_RSS_FEEDS, ...memoryCustomFeeds]) {
+    registry.set(feed.url, { ...feed });
+  }
+
   if (db) {
     try {
       await ensureD1Schema(db);
@@ -358,21 +375,25 @@ async function loadConfiguredFeeds(db?: D1DatabaseLike): Promise<RssFeedRecord[]
         .prepare(`SELECT id, url, title, category, last_fetched_at FROM rss_feeds ORDER BY id ASC`)
         .all<Record<string, unknown>>();
       const rows = Array.isArray(res?.results) ? res.results : [];
-      if (rows.length > 0) {
-        return rows.map((r, idx) => ({
-          id: typeof r.id === 'number' ? r.id : idx + 1,
-          name: String(r.title || 'RSS'),
-          url: String(r.url || ''),
-          category: (String(r.category || 'MACRO') as NewsArticle['category']),
+      rows.forEach((r, idx) => {
+        const url = String(r.url || '');
+        if (!url) return;
+        const previous = registry.get(url);
+        registry.set(url, {
+          id: typeof r.id === 'number' ? r.id : previous?.id || idx + 1,
+          name: String(r.title || previous?.name || 'RSS'),
+          url,
+          category: (String(r.category || previous?.category || 'ECONOMY') as NewsArticle['category']),
           isEnabled: true,
           lastFetchedAt: typeof r.last_fetched_at === 'string' ? r.last_fetched_at : null,
-        }));
-      }
+        });
+      });
     } catch {
-      // Fallback to default feeds
+      // Keep the in-code registry available when D1 is unavailable.
     }
   }
-  return [...DEFAULT_RSS_FEEDS, ...memoryCustomFeeds];
+
+  return [...registry.values()];
 }
 
 async function loadFreshD1CachedRss(
@@ -429,10 +450,11 @@ async function loadFreshD1CachedRss(
         time: formatThaiRelativeTime(typeof row.pub_date === 'string' ? row.pub_date : ''),
         url: String(row.link || feedInfo?.url || ''),
         sentiment,
-        category: feedInfo?.category || 'MACRO',
+        category: inferNewsCategory(title, content, feedInfo?.category || 'ECONOMY'),
         summary: content,
         isCurated: false,
         fetchedAt: new Date(freshestMs).toISOString(),
+        publishedAt: typeof row.pub_date === 'string' ? row.pub_date : undefined,
       };
       art.impact = categorizeHeadlinesHeuristic(art);
       return art;
