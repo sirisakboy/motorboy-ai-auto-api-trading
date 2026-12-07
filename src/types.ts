@@ -144,7 +144,7 @@ export type NewsCategory =
   | 'TECHNOLOGY_AI';
 
 export interface RssFeedRecord {
-  id: number;
+  id?: number;
   name: string;
   url: string;
   category: NewsCategory;
