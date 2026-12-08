@@ -149,17 +149,17 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="min-w-0">
             <div className="flex items-center space-x-1 flex-wrap sm:flex-nowrap">
               <span className={`font-black text-xs sm:text-base tracking-tight ${isDark ? 'text-slate-100' : 'text-[#0F172A]'}`}>
-                TRADING
+                MOTORBOY
               </span>
               <span className="font-black text-xs sm:text-base tracking-tight text-[#818CF8]">
-                ENGINE
+                AI
               </span>
               <span className="bg-[#818CF8]/15 border border-[#818CF8]/30 text-[#A5B4FC] text-[8px] sm:text-[9px] font-extrabold px-1 py-0.5 rounded-md">
                 PRO
               </span>
             </div>
             <p className="text-[#94A3B8] text-[9px] sm:text-[10px] leading-tight mt-0.5 truncate hidden min-[380px]:block">
-              Real-time Multi-Asset • Eye Care & Calming Mode
+              MARKET INTELLIGENCE • MULTI-ASSET
             </p>
           </div>
         </div>
