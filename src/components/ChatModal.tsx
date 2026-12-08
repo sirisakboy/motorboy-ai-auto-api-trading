@@ -78,9 +78,10 @@ export const ChatModal: React.FC<ChatModalProps> = ({
     if (isOpen && initialPrompt) setDraft(initialPrompt.slice(0, 500));
   }, [isOpen, initialPrompt]);
 
-  // Auto-scroll to latest message
+  // Auto-scroll to latest message without overriding the user's reduced-motion preference.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    bottomRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [messages.length, isAiThinking]);
 
   const handleCopyText = async (id: string, text: string) => {
