@@ -172,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onToggleMusic}
               title={isMusicPlaying ? 'ปิดเสียงธรรมชาติบำบัด (Nature Healing Audio)' : 'เปิดเสียงธรรมชาติบำบัด'}
-              className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+              className={`max-[420px]:hidden px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
                 isMusicPlaying
                   ? isDark
                     ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#34D399] hover:bg-[#10B981]/25'
@@ -315,11 +315,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'User'}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9D4EDD]/50 object-cover"
+                  className="max-[420px]:hidden w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9D4EDD]/50 object-cover"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#9D4EDD]/20 border border-[#9D4EDD]/40 flex items-center justify-center text-[#C77DFF]">
+                <div className="max-[420px]:hidden w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#9D4EDD]/20 border border-[#9D4EDD]/40 flex items-center justify-center text-[#C77DFF]">
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}
