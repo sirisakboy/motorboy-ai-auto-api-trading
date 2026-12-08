@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, Settings, Zap, LogOut, User as UserIcon, Mail, Calendar as CalendarIcon, MessageSquare, Calculator, LayoutGrid, X, Radio, TrendingDown, Volume2, VolumeX } from 'lucide-react';
+import { Bell, Settings, LogOut, User as UserIcon, Mail, Calendar as CalendarIcon, MessageSquare, Calculator, LayoutGrid, X, Radio, TrendingDown, Volume2, VolumeX } from 'lucide-react';
 import { CryptoCoin } from '../types';
 import { TickerBar } from './TickerBar';
 
@@ -138,28 +138,28 @@ export const Header: React.FC<HeaderProps> = ({
     `w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl border flex items-center justify-center transition-all ${isDark ? darkCls : lightCls}`;
 
   return (
-    <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${isDark ? 'bg-[#0B0F19]/90 border-[#1E2638]' : 'bg-white/90 border-[#E2E8F0]'}`}>
+    <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${isDark ? 'bg-[#0C0C14]/92 border-[#9D4EDD]/15' : 'bg-white/90 border-[#E2E8F0]'}`}>
       <div className="max-w-7xl mx-auto px-2 sm:px-4 h-16 flex items-center justify-between gap-1">
         {/* Logo & Brand */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5 min-w-0">
-          <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-lg sm:rounded-xl bg-[#131826] border border-[#1E2638] flex items-center justify-center text-lg shadow-xs">
-            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#818CF8] fill-[#818CF8]" />
+          <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-lg sm:rounded-xl bg-gradient-to-br from-[#9D4EDD]/20 to-[#FF2E63]/10 border border-[#9D4EDD]/35 flex items-center justify-center text-lg shadow-xs">
+            <img src="/brand/motorboy-mark.svg" alt="" aria-hidden="true" width="36" height="36" decoding="async" className="h-full w-full object-contain p-1" />
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center space-x-1 flex-wrap sm:flex-nowrap">
               <span className={`font-black text-xs sm:text-base tracking-tight ${isDark ? 'text-slate-100' : 'text-[#0F172A]'}`}>
-                TRADING
+                MOTORBOY
               </span>
-              <span className="font-black text-xs sm:text-base tracking-tight text-[#818CF8]">
-                ENGINE
+              <span className="font-black text-xs sm:text-base tracking-tight text-[#9D4EDD]">
+                AI
               </span>
-              <span className="bg-[#818CF8]/15 border border-[#818CF8]/30 text-[#A5B4FC] text-[8px] sm:text-[9px] font-extrabold px-1 py-0.5 rounded-md">
+              <span className="bg-[#9D4EDD]/15 border border-[#9D4EDD]/30 text-[#C77DFF] text-[8px] sm:text-[9px] font-extrabold px-1 py-0.5 rounded-md">
                 PRO
               </span>
             </div>
             <p className="text-[#94A3B8] text-[9px] sm:text-[10px] leading-tight mt-0.5 truncate hidden min-[380px]:block">
-              Real-time Multi-Asset • Eye Care & Calming Mode
+              MARKET INTELLIGENCE • MULTI-ASSET
             </p>
           </div>
         </div>
@@ -172,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onToggleMusic}
               title={isMusicPlaying ? 'ปิดเสียงธรรมชาติบำบัด (Nature Healing Audio)' : 'เปิดเสียงธรรมชาติบำบัด'}
-              className={`px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+              className={`max-[420px]:hidden px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
                 isMusicPlaying
                   ? isDark
                     ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#34D399] hover:bg-[#10B981]/25'
@@ -203,8 +203,8 @@ export const Header: React.FC<HeaderProps> = ({
             title={useThb ? `เรท USD/THB ${usdThbRate.toFixed(2)}${usdThbLive ? ' (live)' : ' (สำรอง)'}` : 'แสดงราคาเป็นบาท'}
             className={`px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-bold transition-all ${
               isDark
-                ? 'bg-[#131826] border-[#1E2638] text-[#818CF8] hover:border-[#818CF8]'
-                : 'bg-white border-[#E2E8F0] text-[#6366F1] hover:border-[#6366F1]'
+                ? 'bg-[#131826] border-[#1E2638] text-[#9D4EDD] hover:border-[#9D4EDD]'
+                : 'bg-white border-[#E2E8F0] text-[#9D4EDD] hover:border-[#9D4EDD]'
             }`}
           >
             <span className="sm:hidden">{useThb ? '฿' : '$'}</span>
@@ -217,9 +217,9 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onToggleNotifications}
               className={`${iconBtn(
-                'bg-[#131826] border-[#1E2638] hover:border-[#818CF8]',
-                'bg-white border-[#E2E8F0] hover:border-[#6366F1]'
-              )} ${notifEnabled ? 'text-[#818CF8]' : 'text-[#94A3B8]'}`}
+                'bg-[#131826] border-[#1E2638] hover:border-[#9D4EDD]',
+                'bg-white border-[#E2E8F0] hover:border-[#9D4EDD]'
+              )} ${notifEnabled ? 'text-[#9D4EDD]' : 'text-[#94A3B8]'}`}
               aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
@@ -238,8 +238,8 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
                 className={`${iconBtn(
-                  'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#818CF8]',
-                  'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#6366F1]'
+                  'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#9D4EDD]',
+                  'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#9D4EDD]'
                 )}`}
                 aria-label="เครื่องมือ"
                 aria-expanded={toolsOpen}
@@ -299,8 +299,8 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onOpenSettings}
             className={iconBtn(
-              'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#818CF8]',
-              'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#6366F1]'
+              'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#9D4EDD]',
+              'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#9D4EDD]'
             )}
             aria-label="Settings"
             data-testid="settings_btn"
@@ -315,11 +315,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'User'}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#818CF8]/50 object-cover"
+                  className="max-[420px]:hidden w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9D4EDD]/50 object-cover"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#818CF8]/20 border border-[#818CF8]/40 flex items-center justify-center text-[#A5B4FC]">
+                <div className="max-[420px]:hidden w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#9D4EDD]/20 border border-[#9D4EDD]/40 flex items-center justify-center text-[#C77DFF]">
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}

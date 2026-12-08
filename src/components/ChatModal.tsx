@@ -16,6 +16,8 @@ interface ChatUser {
 export interface ChatModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Optional question handed off by the floating mascot; never auto-sent. */
+  initialPrompt?: string;
   isDark?: boolean;
   user?: ChatUser | null;
   cryptoList?: CryptoCoin[];
@@ -41,6 +43,7 @@ function formatTime(iso: string): string {
 export const ChatModal: React.FC<ChatModalProps> = ({
   isOpen,
   onClose,
+  initialPrompt,
   isDark = true,
   user = null,
   cryptoList = [],
@@ -62,6 +65,62 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // Keep keyboard focus inside the modal and return it to the invoking control on close.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const dialog = dialogRef.current;
+    dialog?.focus();
+
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !dialog) return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleDialogKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleDialogKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [isOpen]);
 
   // Realtime subscription to the unified chat room
   useEffect(() => {
@@ -70,9 +129,15 @@ export const ChatModal: React.FC<ChatModalProps> = ({
     return () => unsub();
   }, [isOpen]);
 
-  // Auto-scroll to latest message
+  // Accept a mascot handoff as an editable draft; never send it automatically.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (isOpen && initialPrompt) setDraft(initialPrompt.slice(0, 500));
+  }, [isOpen, initialPrompt]);
+
+  // Auto-scroll to latest message without overriding the user's reduced-motion preference.
+  useEffect(() => {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    bottomRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [messages.length, isAiThinking]);
 
   const handleCopyText = async (id: string, text: string) => {
@@ -196,18 +261,25 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className={`w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden border-t sm:border max-h-[92vh] sm:my-8 shadow-2xl ${isDark ? 'bg-[#0F1117] text-white border-[#252A3A]' : 'bg-white text-slate-900 border-slate-200'}`}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chat-modal-title"
+        tabIndex={-1}
+        className={`w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden border-t sm:border max-h-[92vh] sm:my-8 shadow-2xl focus:outline-none ${isDark ? 'bg-[#0c0c14] text-white border-[#9D4EDD]/25' : 'bg-white text-slate-900 border-slate-200'}`}
+      >
         
         {/* Header: Short title & 100% AI badge */}
-        <div className="flex justify-between items-center px-4 py-3 border-b border-[#252A3A]/60 bg-[#141824]">
+        <div className="flex justify-between items-center px-4 py-3 border-b border-[#9D4EDD]/20 bg-[#141426]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#00FF66]/15 border border-[#00FF66]/40 flex items-center justify-center">
-              <Bot className="w-4 h-4 text-[#00FF66]" />
+            <div className="w-8 h-8 rounded-xl bg-[#9D4EDD]/15 border border-[#9D4EDD]/35 flex items-center justify-center">
+              <Bot className="w-4 h-4 text-[#00FF94]" />
             </div>
             <div>
-              <h2 className="font-bold flex items-center gap-1.5 text-sm sm:text-base">
+              <h2 id="chat-modal-title" className="font-bold flex items-center gap-1.5 text-sm sm:text-base">
                 <span>AI Deep Analyze</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#00FF66]/15 border border-[#00FF66]/40 text-[#00FF66] font-mono">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#00FF66]/15 border border-[#00FF66]/40 text-[#00FF94] font-mono">
                   ● AI 100%
                 </span>
               </h2>
@@ -226,14 +298,14 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                   onClose();
                   onOpenAtsMatrix();
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#00FF66]/15 hover:bg-[#00FF66]/25 border border-[#00FF66]/40 text-[#00FF66] text-[11px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#00FF66]/15 hover:bg-[#00FF66]/25 border border-[#00FF66]/40 text-[#00FF94] text-[11px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer"
                 title="สลับเป็น ATS MATRIX MODE"
               >
                 <Radio className="w-3 h-3 animate-pulse" />
                 <span className="hidden sm:inline">ATS Matrix</span>
               </button>
             )}
-            <button onClick={onClose} className="text-[#6B7280] hover:text-white p-1 rounded-lg transition-colors cursor-pointer" aria-label="ปิดแชท">
+            <button type="button" onClick={onClose} className="text-[#6B7280] hover:text-white p-1 rounded-lg transition-colors cursor-pointer" aria-label="ปิดแชท">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -265,7 +337,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border flex items-center gap-1 ${
                 engineStatus.isOnlineLlm
                   ? 'bg-purple-500/15 text-purple-300 border-purple-500/40'
-                  : 'bg-[#00FF66]/15 text-[#00FF66] border-[#00FF66]/40'
+                  : 'bg-[#00FF66]/15 text-[#00FF94] border-[#00FF66]/40'
               }`}
               title={engineStatus.labelTh}
             >
@@ -289,7 +361,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
         <div className="flex-1 min-h-[320px] max-h-[440px] overflow-y-auto px-4 py-3 space-y-3 bg-[#0A0D14]">
           {messages.length === 0 && (
             <div className="p-4 rounded-2xl bg-[#141824] border border-[#252A3A] text-center my-4 space-y-2">
-              <Bot className="w-10 h-10 text-[#00FF66] mx-auto animate-bounce" />
+              <Bot className="w-10 h-10 text-[#00FF94] mx-auto animate-bounce" />
               <h3 className="text-white font-bold text-sm">ยินดีต้อนรับสู่ AI Deep Analyze (AI 100%)</h3>
               <p className="text-xs text-[#9CA3AF] max-w-sm mx-auto leading-relaxed">
                 ถามคำถาม วิเคราะห์แนวรับ-แนวต้าน หุ้นไทย (SET), หุ้นนอก (US), Forex, คริปโต หรือสรุปข่าวสารการเงินโลก AI จะประมวลผลตอบกลับ 100% ทุกข้อความ
@@ -307,13 +379,13 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               return (
                 <div key={m.id} className="flex gap-2.5 items-start">
                   <div className="w-7 h-7 rounded-xl bg-[#00FF66]/20 border border-[#00FF66]/40 flex items-center justify-center shrink-0 mt-0.5 shadow-[0_0_10px_rgba(0,255,102,0.2)]">
-                    <Bot className="w-4 h-4 text-[#00FF66]" />
+                    <Bot className="w-4 h-4 text-[#00FF94]" />
                   </div>
                   <div className="flex-1 rounded-2xl p-3.5 bg-[#0F1622] border border-[#00FF66]/30 shadow-[0_0_15px_rgba(0,255,102,0.06)] relative group">
                     <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#252A3A]/60">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-bold text-[#00FF66] font-mono">{m.name}</span>
-                        <span className="text-[9px] px-1 rounded bg-[#00FF66]/20 text-[#00FF66] font-mono font-bold">VERIFIED</span>
+                        <span className="text-[11px] font-bold text-[#00FF94] font-mono">{m.name}</span>
+                        <span className="text-[9px] px-1 rounded bg-[#00FF66]/20 text-[#00FF94] font-mono font-bold">VERIFIED</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-[#6B7280]">
                         <span>{formatTime(m.createdAt)}</span>
@@ -323,7 +395,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                           className="hover:text-white transition-colors p-0.5"
                           title="คัดลอกบทวิเคราะห์"
                         >
-                          {copiedId === m.id ? <Check className="w-3 h-3 text-[#00FF66]" /> : <Copy className="w-3 h-3" />}
+                          {copiedId === m.id ? <Check className="w-3 h-3 text-[#00FF94]" /> : <Copy className="w-3 h-3" />}
                         </button>
                       </div>
                     </div>
@@ -364,9 +436,9 @@ export const ChatModal: React.FC<ChatModalProps> = ({
           {isAiThinking && (
             <div className="flex gap-2.5 items-start animate-pulse">
               <div className="w-7 h-7 rounded-xl bg-[#00FF66]/20 border border-[#00FF66]/40 flex items-center justify-center shrink-0 mt-0.5">
-                <Bot className="w-4 h-4 text-[#00FF66] animate-spin" />
+                <Bot className="w-4 h-4 text-[#00FF94] animate-spin" />
               </div>
-              <div className="rounded-2xl px-3.5 py-2.5 bg-[#0F1622] border border-[#00FF66]/30 text-xs text-[#00FF66] font-mono flex items-center gap-2">
+              <div className="rounded-2xl px-3.5 py-2.5 bg-[#0F1622] border border-[#00FF66]/30 text-xs text-[#00FF94] font-mono flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-[#00FF66] animate-ping" />
                 <span>AI Deep Analyze กำลังประมวลผลข้อมูลตลาดเชิงลึก...</span>
               </div>
@@ -412,7 +484,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
             type="button"
             onClick={() => handleSend('BTC SPOT & NIULAI4')}
             disabled={isSending || isAiThinking}
-            className="px-2 py-0.5 rounded-md bg-[#00FF66]/10 hover:bg-[#00FF66]/20 border border-[#00FF66]/30 text-[#00FF66] shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-[#00FF66]/10 hover:bg-[#00FF66]/20 border border-[#00FF66]/30 text-[#00FF94] shrink-0 whitespace-nowrap transition-colors cursor-pointer"
           >
             ⚡ วิเคราะห์ BTC
           </button>
@@ -482,6 +554,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               }
             }}
             placeholder="พิมพ์คำถามหรือสินทรัพย์ให้ AI วิเคราะห์... (เช่น BTC, AOT, NVDA, EUR/USD)"
+            aria-label="พิมพ์คำถามถึง AI"
             disabled={isSending || isAiThinking}
             maxLength={500}
             className="flex-1 bg-[#0F1117] border border-[#252A3A] rounded-xl px-3 py-2 text-xs sm:text-sm outline-none focus:border-[#00FF66] placeholder-[#6B7280] text-white disabled:opacity-60"

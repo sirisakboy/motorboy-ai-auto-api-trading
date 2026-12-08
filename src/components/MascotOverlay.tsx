@@ -683,7 +683,7 @@ export const MascotOverlay: React.FC<MascotOverlayProps> = ({
   if (settings.quietMode) {
     return (
       <div
-        className="fixed z-[55] pointer-events-none select-none"
+        className="fixed z-[45] pointer-events-none select-none"
         style={positionStyle}
         data-testid="mascot-overlay"
         {...rootAttrs}
@@ -714,7 +714,7 @@ export const MascotOverlay: React.FC<MascotOverlayProps> = ({
   return (
     <div
       ref={rootRef}
-      className="fixed z-[55] pointer-events-none select-none"
+      className="fixed z-[45] pointer-events-none select-none"
       style={positionStyle}
       data-testid="mascot-overlay"
       {...rootAttrs}

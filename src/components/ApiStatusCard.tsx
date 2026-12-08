@@ -94,12 +94,12 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
   const totalCount = allStates.length;
 
   return (
-    <div className="w-full rounded-[20px] bg-[#1A1D29] border border-[#252A3A] p-4 shadow-xl relative overflow-hidden">
+    <div className="w-full rounded-[20px] bg-[#141426] border border-[#29243B] p-4 shadow-xl relative overflow-hidden">
       {/* Top Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#252A3A]/70">
+      <div className="flex items-center justify-between pb-3 border-b border-[#29243B]/70">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#7C6CFF]/15 border border-[#7C6CFF]/30 flex items-center justify-center text-[#A5B4FC]">
-            <Activity className="w-4 h-4 text-[#7C6CFF]" />
+          <div className="w-7 h-7 rounded-lg bg-[#9D4EDD]/15 border border-[#9D4EDD]/30 flex items-center justify-center text-[#C77DFF]">
+            <Activity className="w-4 h-4 text-[#9D4EDD]" />
           </div>
           <div>
             <h3 className="text-white font-bold text-sm tracking-tight flex items-center gap-1.5">
@@ -141,10 +141,10 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
               onClick={onRefresh}
               disabled={status.isChecking}
               title="ทดสอบและรีเฟรชการเชื่อมต่อ API ทั้งหมดทันที"
-              className="p-1.5 rounded-lg bg-[#252A3A]/60 hover:bg-[#252A3A] border border-[#343B4E] text-[#9CA3AF] hover:text-white transition-all disabled:opacity-50"
+              className="p-1.5 rounded-lg bg-[#29243B]/60 hover:bg-[#29243B] border border-[#3A3150] text-[#9CA3AF] hover:text-white transition-all disabled:opacity-50"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${status.isChecking ? 'animate-spin text-[#7C6CFF]' : ''}`}
+                className={`w-3.5 h-3.5 ${status.isChecking ? 'animate-spin text-[#9D4EDD]' : ''}`}
               />
             </button>
           )}
@@ -158,7 +158,7 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
           return (
             <div
               key={svc.key}
-              className="group p-2 rounded-xl bg-[#131622]/60 hover:bg-[#131622] border border-[#252A3A]/40 transition-all"
+              className="group p-2 rounded-xl bg-[#11111F]/60 hover:bg-[#11111F] border border-[#29243B]/40 transition-all"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 min-w-0">
@@ -178,7 +178,7 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
 
               {/* Expandable or sub detail line */}
               {showDetails && (
-                <div className="mt-1.5 pt-1.5 border-t border-[#252A3A]/40 text-[10px] space-y-0.5">
+                <div className="mt-1.5 pt-1.5 border-t border-[#29243B]/40 text-[10px] space-y-0.5">
                   <div className="text-[#9CA3AF] flex items-center justify-between">
                     <span className="text-[#6B7280]">Endpoint:</span>
                     <span className="font-mono text-[#D1D5DB] truncate max-w-[200px]">
@@ -187,7 +187,7 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
                   </div>
                   <div className="text-[#9CA3AF] flex items-center justify-between">
                     <span className="text-[#6B7280]">Failover:</span>
-                    <span className="text-[#A5B4FC] truncate max-w-[200px]">
+                    <span className="text-[#C77DFF] truncate max-w-[200px]">
                       {svc.failover}
                     </span>
                   </div>
@@ -199,11 +199,11 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
       </div>
 
       {/* Toggle Details & Last Checked Time */}
-      <div className="mt-3 pt-2.5 border-t border-[#252A3A]/60 flex items-center justify-between text-[10px]">
+      <div className="mt-3 pt-2.5 border-t border-[#29243B]/60 flex items-center justify-between text-[10px]">
         <button
           type="button"
           onClick={() => setShowDetails(!showDetails)}
-          className="text-[#9CA3AF] hover:text-[#A5B4FC] transition-colors inline-flex items-center gap-1 font-medium"
+          className="text-[#9CA3AF] hover:text-[#C77DFF] transition-colors inline-flex items-center gap-1 font-medium"
         >
           {showDetails ? (
             <>
@@ -225,8 +225,8 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
 
       {/* Fault Tolerance Architecture Summary (When Expanded) */}
       {showDetails && (
-        <div className="mt-3 p-2.5 rounded-xl bg-[#0D1017] border border-[#252A3A] text-[11px] space-y-2">
-          <div className="flex items-center gap-1.5 text-white font-bold text-xs pb-1 border-b border-[#252A3A]">
+        <div className="mt-3 p-2.5 rounded-xl bg-[#0D1017] border border-[#29243B] text-[11px] space-y-2">
+          <div className="flex items-center gap-1.5 text-white font-bold text-xs pb-1 border-b border-[#29243B]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
             <span>กลยุทธ์รับมือข้อผิดพลาด (Fault-Tolerance)</span>
           </div>
@@ -239,7 +239,7 @@ export const ApiStatusCard: React.FC<ApiStatusCardProps> = ({ status, onRefresh 
               </span>
             </div>
             <div className="flex items-start gap-1.5">
-              <span className="text-[#A5B4FC] font-bold">2.</span>
+              <span className="text-[#C77DFF] font-bold">2.</span>
               <span>
                 <strong className="text-white">Triple-Mirror Failover:</strong> ข้อมูลหุ้นและดัชนีวิ่งผ่าน query1 ➔ query2 ➔ CORS Proxy เพื่อเลี่ยงปัญหา Rate-Limit 429
               </span>
@@ -276,7 +276,7 @@ const ServiceIcon: React.FC<{ type: string }> = ({ type }) => {
     case 'news':
       return <Flame className="w-3.5 h-3.5 text-[#F97316] shrink-0" />;
     default:
-      return <Cpu className="w-3.5 h-3.5 text-[#A5B4FC] shrink-0" />;
+      return <Cpu className="w-3.5 h-3.5 text-[#C77DFF] shrink-0" />;
   }
 };
 
@@ -296,8 +296,8 @@ const StatusBadge: React.FC<{ state: string }> = ({ state }) => {
 
   if (isConnecting) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#6366F1]/15 border border-[#6366F1]/40 text-[#A5B4FC] text-[10px] font-bold shrink-0">
-        <RefreshCw className="w-3 h-3 animate-spin text-[#A5B4FC]" />
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#6366F1]/15 border border-[#6366F1]/40 text-[#C77DFF] text-[10px] font-bold shrink-0">
+        <RefreshCw className="w-3 h-3 animate-spin text-[#C77DFF]" />
         <span>CONNECTING</span>
       </span>
     );
@@ -334,7 +334,7 @@ export const RoadmapCard: React.FC = () => {
   ];
 
   return (
-    <div className="w-full rounded-[18px] bg-[#1A1D29] border border-[#7C6CFF]/30 p-4">
+    <div className="w-full rounded-[18px] bg-[#141426] border border-[#9D4EDD]/30 p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-white font-bold text-xs">
           Roadmap Phase 2 Live ✓
