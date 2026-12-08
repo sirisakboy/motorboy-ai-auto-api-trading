@@ -65,6 +65,57 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep keyboard focus inside the modal and return it to the invoking control on close.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const dialog = dialogRef.current;
+    dialog?.focus();
+
+    const handleDialogKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !dialog) return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getAttribute('aria-hidden') !== 'true');
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleDialogKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleDialogKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [isOpen, onClose]);
 
   // Realtime subscription to the unified chat room
   useEffect(() => {
@@ -205,7 +256,14 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className={`w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden border-t sm:border max-h-[92vh] sm:my-8 shadow-2xl ${isDark ? 'bg-[#0c0c14] text-white border-[#9D4EDD]/25' : 'bg-white text-slate-900 border-slate-200'}`}>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chat-modal-title"
+        tabIndex={-1}
+        className={`w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden border-t sm:border max-h-[92vh] sm:my-8 shadow-2xl focus:outline-none ${isDark ? 'bg-[#0c0c14] text-white border-[#9D4EDD]/25' : 'bg-white text-slate-900 border-slate-200'}`}
+      >
         
         {/* Header: Short title & 100% AI badge */}
         <div className="flex justify-between items-center px-4 py-3 border-b border-[#9D4EDD]/20 bg-[#141426]">
@@ -214,7 +272,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               <Bot className="w-4 h-4 text-[#00FF94]" />
             </div>
             <div>
-              <h2 className="font-bold flex items-center gap-1.5 text-sm sm:text-base">
+              <h2 id="chat-modal-title" className="font-bold flex items-center gap-1.5 text-sm sm:text-base">
                 <span>AI Deep Analyze</span>
                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#00FF66]/15 border border-[#00FF66]/40 text-[#00FF94] font-mono">
                   ● AI 100%
@@ -242,7 +300,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                 <span className="hidden sm:inline">ATS Matrix</span>
               </button>
             )}
-            <button onClick={onClose} className="text-[#6B7280] hover:text-white p-1 rounded-lg transition-colors cursor-pointer" aria-label="ปิดแชท">
+            <button type="button" onClick={onClose} className="text-[#6B7280] hover:text-white p-1 rounded-lg transition-colors cursor-pointer" aria-label="ปิดแชท">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -491,6 +549,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               }
             }}
             placeholder="พิมพ์คำถามหรือสินทรัพย์ให้ AI วิเคราะห์... (เช่น BTC, AOT, NVDA, EUR/USD)"
+            aria-label="พิมพ์คำถามถึง AI"
             disabled={isSending || isAiThinking}
             maxLength={500}
             className="flex-1 bg-[#0F1117] border border-[#252A3A] rounded-xl px-3 py-2 text-xs sm:text-sm outline-none focus:border-[#00FF66] placeholder-[#6B7280] text-white disabled:opacity-60"
