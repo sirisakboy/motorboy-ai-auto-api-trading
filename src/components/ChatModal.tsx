@@ -196,18 +196,18 @@ export const ChatModal: React.FC<ChatModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/75 backdrop-blur-xs overflow-y-auto">
-      <div className={`w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden border-t sm:border max-h-[92vh] sm:my-8 shadow-2xl ${isDark ? 'bg-[#0F1117] text-white border-[#252A3A]' : 'bg-white text-slate-900 border-slate-200'}`}>
+      <div className={`w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden border-t sm:border max-h-[92vh] sm:my-8 shadow-2xl ${isDark ? 'bg-[#0c0c14] text-white border-[#9D4EDD]/25' : 'bg-white text-slate-900 border-slate-200'}`}>
         
         {/* Header: Short title & 100% AI badge */}
-        <div className="flex justify-between items-center px-4 py-3 border-b border-[#252A3A]/60 bg-[#141824]">
+        <div className="flex justify-between items-center px-4 py-3 border-b border-[#9D4EDD]/20 bg-[#141426]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#00FF66]/15 border border-[#00FF66]/40 flex items-center justify-center">
-              <Bot className="w-4 h-4 text-[#00FF66]" />
+            <div className="w-8 h-8 rounded-xl bg-[#9D4EDD]/15 border border-[#9D4EDD]/35 flex items-center justify-center">
+              <Bot className="w-4 h-4 text-[#00FF94]" />
             </div>
             <div>
               <h2 className="font-bold flex items-center gap-1.5 text-sm sm:text-base">
                 <span>AI Deep Analyze</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#00FF66]/15 border border-[#00FF66]/40 text-[#00FF66] font-mono">
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#00FF66]/15 border border-[#00FF66]/40 text-[#00FF94] font-mono">
                   ● AI 100%
                 </span>
               </h2>
@@ -226,7 +226,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                   onClose();
                   onOpenAtsMatrix();
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#00FF66]/15 hover:bg-[#00FF66]/25 border border-[#00FF66]/40 text-[#00FF66] text-[11px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-[#00FF66]/15 hover:bg-[#00FF66]/25 border border-[#00FF66]/40 text-[#00FF94] text-[11px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer"
                 title="สลับเป็น ATS MATRIX MODE"
               >
                 <Radio className="w-3 h-3 animate-pulse" />
@@ -265,7 +265,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border flex items-center gap-1 ${
                 engineStatus.isOnlineLlm
                   ? 'bg-purple-500/15 text-purple-300 border-purple-500/40'
-                  : 'bg-[#00FF66]/15 text-[#00FF66] border-[#00FF66]/40'
+                  : 'bg-[#00FF66]/15 text-[#00FF94] border-[#00FF66]/40'
               }`}
               title={engineStatus.labelTh}
             >
@@ -289,7 +289,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
         <div className="flex-1 min-h-[320px] max-h-[440px] overflow-y-auto px-4 py-3 space-y-3 bg-[#0A0D14]">
           {messages.length === 0 && (
             <div className="p-4 rounded-2xl bg-[#141824] border border-[#252A3A] text-center my-4 space-y-2">
-              <Bot className="w-10 h-10 text-[#00FF66] mx-auto animate-bounce" />
+              <Bot className="w-10 h-10 text-[#00FF94] mx-auto animate-bounce" />
               <h3 className="text-white font-bold text-sm">ยินดีต้อนรับสู่ AI Deep Analyze (AI 100%)</h3>
               <p className="text-xs text-[#9CA3AF] max-w-sm mx-auto leading-relaxed">
                 ถามคำถาม วิเคราะห์แนวรับ-แนวต้าน หุ้นไทย (SET), หุ้นนอก (US), Forex, คริปโต หรือสรุปข่าวสารการเงินโลก AI จะประมวลผลตอบกลับ 100% ทุกข้อความ
@@ -307,13 +307,13 @@ export const ChatModal: React.FC<ChatModalProps> = ({
               return (
                 <div key={m.id} className="flex gap-2.5 items-start">
                   <div className="w-7 h-7 rounded-xl bg-[#00FF66]/20 border border-[#00FF66]/40 flex items-center justify-center shrink-0 mt-0.5 shadow-[0_0_10px_rgba(0,255,102,0.2)]">
-                    <Bot className="w-4 h-4 text-[#00FF66]" />
+                    <Bot className="w-4 h-4 text-[#00FF94]" />
                   </div>
                   <div className="flex-1 rounded-2xl p-3.5 bg-[#0F1622] border border-[#00FF66]/30 shadow-[0_0_15px_rgba(0,255,102,0.06)] relative group">
                     <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#252A3A]/60">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-bold text-[#00FF66] font-mono">{m.name}</span>
-                        <span className="text-[9px] px-1 rounded bg-[#00FF66]/20 text-[#00FF66] font-mono font-bold">VERIFIED</span>
+                        <span className="text-[11px] font-bold text-[#00FF94] font-mono">{m.name}</span>
+                        <span className="text-[9px] px-1 rounded bg-[#00FF66]/20 text-[#00FF94] font-mono font-bold">VERIFIED</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[10px] text-[#6B7280]">
                         <span>{formatTime(m.createdAt)}</span>
@@ -323,7 +323,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
                           className="hover:text-white transition-colors p-0.5"
                           title="คัดลอกบทวิเคราะห์"
                         >
-                          {copiedId === m.id ? <Check className="w-3 h-3 text-[#00FF66]" /> : <Copy className="w-3 h-3" />}
+                          {copiedId === m.id ? <Check className="w-3 h-3 text-[#00FF94]" /> : <Copy className="w-3 h-3" />}
                         </button>
                       </div>
                     </div>
@@ -364,9 +364,9 @@ export const ChatModal: React.FC<ChatModalProps> = ({
           {isAiThinking && (
             <div className="flex gap-2.5 items-start animate-pulse">
               <div className="w-7 h-7 rounded-xl bg-[#00FF66]/20 border border-[#00FF66]/40 flex items-center justify-center shrink-0 mt-0.5">
-                <Bot className="w-4 h-4 text-[#00FF66] animate-spin" />
+                <Bot className="w-4 h-4 text-[#00FF94] animate-spin" />
               </div>
-              <div className="rounded-2xl px-3.5 py-2.5 bg-[#0F1622] border border-[#00FF66]/30 text-xs text-[#00FF66] font-mono flex items-center gap-2">
+              <div className="rounded-2xl px-3.5 py-2.5 bg-[#0F1622] border border-[#00FF66]/30 text-xs text-[#00FF94] font-mono flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-[#00FF66] animate-ping" />
                 <span>AI Deep Analyze กำลังประมวลผลข้อมูลตลาดเชิงลึก...</span>
               </div>
@@ -412,7 +412,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
             type="button"
             onClick={() => handleSend('BTC SPOT & NIULAI4')}
             disabled={isSending || isAiThinking}
-            className="px-2 py-0.5 rounded-md bg-[#00FF66]/10 hover:bg-[#00FF66]/20 border border-[#00FF66]/30 text-[#00FF66] shrink-0 whitespace-nowrap transition-colors cursor-pointer"
+            className="px-2 py-0.5 rounded-md bg-[#00FF66]/10 hover:bg-[#00FF66]/20 border border-[#00FF66]/30 text-[#00FF94] shrink-0 whitespace-nowrap transition-colors cursor-pointer"
           >
             ⚡ วิเคราะห์ BTC
           </button>
