@@ -87,11 +87,11 @@ export const NewsIntelligenceLayout: React.FC = () => {
     <section
       aria-label="News Intelligence"
       data-testid="news-intelligence-layout"
-      className="w-full rounded-2xl border border-white/10 bg-[#0b1120] p-3 text-[#e5e7eb] sm:p-4"
+      className="w-full rounded-2xl border border-white/10 bg-[#0c0c14] p-3 text-[#e5e7eb] sm:p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-300/80">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#c77dff]">
             MotorBoy Intelligence
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-slate-100">
@@ -105,7 +105,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
           type="button"
           onClick={() => void loadNews(true)}
           disabled={refreshing}
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-cyan-300/20 bg-cyan-300/5 px-3 py-2 text-xs font-medium text-cyan-200 transition-colors hover:bg-cyan-300/10 disabled:opacity-50"
+          className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-[#9d4edd]/30 bg-[#9d4edd]/10 px-3 py-2 text-xs font-medium text-[#c77dff] transition-colors hover:bg-[#9d4edd]/20 disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           {refreshing ? 'กำลังอัปเดต' : 'รีเฟรชข่าว'}
@@ -119,7 +119,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
           { label: 'หมวดที่มีข้อมูล', value: categoryCount, icon: Search },
           { label: 'ข่าวเกิน 36 ชั่วโมง', value: staleCount, icon: Clock3 },
         ].map(({ label, value, icon: Icon }) => (
-          <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-[#111a2b] p-3">
+          <div key={label} className="min-w-0 rounded-xl border border-white/10 bg-[#141426] p-3">
             <div className="flex items-center gap-2 text-slate-400">
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span className="text-[11px]">{label}</span>
@@ -137,7 +137,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="ค้นหาหัวข้อข่าว แหล่งข่าว หรือเนื้อหา"
-            className="h-10 w-full rounded-lg border border-white/10 bg-[#111a2b] pl-9 pr-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-300/30"
+            className="h-10 w-full rounded-lg border border-white/10 bg-[#141426] pl-9 pr-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-[#9d4edd]/50"
           />
         </label>
         <div className="flex flex-wrap gap-1.5" aria-label="News categories">
@@ -158,7 +158,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
               onClick={() => setCategory(item.id)}
               aria-pressed={category === item.id}
               className={`rounded-lg px-3 py-2 text-[11px] font-medium transition-colors ${
-                category === item.id ? 'bg-cyan-300/10 text-cyan-200 ring-1 ring-cyan-300/20' : 'bg-white/[0.04] text-slate-400 hover:text-white'
+                category === item.id ? 'bg-[#9d4edd]/15 text-[#c77dff] ring-1 ring-[#9d4edd]/30' : 'bg-white/[0.04] text-slate-400 hover:text-white'
               }`}
             >
               {item.label}
@@ -185,7 +185,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
           </div>
 
           {loading ? (
-            <div className="rounded-xl border border-white/10 bg-[#111a2b] p-6 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-white/10 bg-[#141426] p-6 text-center text-xs text-slate-400">
               กำลังโหลดข่าวจากแหล่งข้อมูล...
             </div>
           ) : visibleArticles.length === 0 ? (
@@ -194,7 +194,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
             </div>
           ) : (
             visibleArticles.map((article) => (
-              <article key={article.id} className="rounded-xl border border-white/10 bg-[#111a2b] p-3">
+              <article key={article.id} className="rounded-xl border border-white/10 bg-[#141426] p-3">
                 <div className="flex flex-wrap items-center gap-2 text-[10px]">
                   <span className="font-semibold text-cyan-200">{newsCategoryLabel(article.category)}</span>
                   <span className="text-slate-500">{article.source}</span>
@@ -227,7 +227,7 @@ export const NewsIntelligenceLayout: React.FC = () => {
         </div>
 
         <aside className="min-w-0 space-y-3">
-          <section className="rounded-xl border border-white/10 bg-[#111a2b] p-3">
+          <section className="rounded-xl border border-white/10 bg-[#141426] p-3">
             <h3 className="text-xs font-semibold text-slate-100">สถานะแหล่งข่าว</h3>
             <div className="mt-3 space-y-2">
               {sources.length === 0 ? (
