@@ -138,7 +138,7 @@ export const Header: React.FC<HeaderProps> = ({
     `w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl border flex items-center justify-center transition-all ${isDark ? darkCls : lightCls}`;
 
   return (
-    <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${isDark ? 'bg-[#0B0F19]/90 border-[#1E2638]' : 'bg-white/90 border-[#E2E8F0]'}`}>
+    <header className={`sticky top-0 z-30 border-b backdrop-blur-md ${isDark ? 'bg-[#0C0C14]/92 border-[#9D4EDD]/15' : 'bg-white/90 border-[#E2E8F0]'}`}>
       <div className="max-w-7xl mx-auto px-2 sm:px-4 h-16 flex items-center justify-between gap-1">
         {/* Logo & Brand */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5 min-w-0">
