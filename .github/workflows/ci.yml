@@ -41,7 +41,7 @@ jobs:
 
       - name: Legacy unit tests (baseline audit)
         id: legacy-tests
-        continue-on-error: true
+        continue-on-error: ${{ github.ref != 'refs/heads/rcmb-shop' && github.base_ref != 'rcmb-shop' }}
         run: npm test
 
       - name: Production frontend build
