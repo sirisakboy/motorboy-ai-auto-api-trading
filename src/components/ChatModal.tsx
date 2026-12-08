@@ -16,6 +16,8 @@ interface ChatUser {
 export interface ChatModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Optional question handed off by the floating mascot; never auto-sent. */
+  initialPrompt?: string;
   isDark?: boolean;
   user?: ChatUser | null;
   cryptoList?: CryptoCoin[];
@@ -41,6 +43,7 @@ function formatTime(iso: string): string {
 export const ChatModal: React.FC<ChatModalProps> = ({
   isOpen,
   onClose,
+  initialPrompt,
   isDark = true,
   user = null,
   cryptoList = [],
@@ -69,6 +72,11 @@ export const ChatModal: React.FC<ChatModalProps> = ({
     const unsub = subscribeRoomMessages(GLOBAL_ROOM_ID, setMessages);
     return () => unsub();
   }, [isOpen]);
+
+  // Accept a mascot handoff as an editable draft; never send it automatically.
+  useEffect(() => {
+    if (isOpen && initialPrompt) setDraft(initialPrompt.slice(0, 500));
+  }, [isOpen, initialPrompt]);
 
   // Auto-scroll to latest message
   useEffect(() => {
