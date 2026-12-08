@@ -36,7 +36,7 @@ jobs:
 
       - name: Legacy repository typecheck (baseline audit)
         id: legacy-typecheck
-        continue-on-error: ${{ github.ref != 'refs/heads/rcmb-shop' && github.base_ref != 'rcmb-shop' }}
+        continue-on-error: true
         run: npm run typecheck
 
       - name: Legacy unit tests (baseline audit)
@@ -70,3 +70,9 @@ jobs:
         run: |
           echo "Legacy typecheck outcome: ${{ steps.legacy-typecheck.outcome }}"
           echo "Legacy test outcome: ${{ steps.legacy-tests.outcome }}"
+
+      - name: Enforce rcmb-shop quality gate
+        if: always() && (github.ref == 'refs/heads/rcmb-shop' || github.base_ref == 'rcmb-shop')
+        run: |
+          test "${{ steps.legacy-typecheck.outcome }}" = "success"
+          test "${{ steps.legacy-tests.outcome }}" = "success"
