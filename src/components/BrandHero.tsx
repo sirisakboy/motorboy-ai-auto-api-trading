@@ -78,29 +78,20 @@ export const BrandHero: React.FC<BrandHeroProps> = ({ onOpenAI }) => (
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-4 rounded-xl border border-dashed border-[var(--mb-secondary)]/20" />
         <div aria-hidden="true" className="pointer-events-none absolute h-40 w-40 rounded-full border border-[var(--mb-cyan)]/15 sm:h-52 sm:w-52" />
-        <div aria-hidden="true" className="pointer-events-none absolute h-28 w-28 rounded-full border border-[var(--mb-secondary)]/20 sm:h-36 sm:w-36" />
-        <div className="relative z-10 flex max-w-xs flex-col items-center text-center">
+        <div aria-hidden="true" className="pointer-events-none absolute h-28 w-28 rounded-full border border-[var(--mb-secondary)]/20" />
+        <div className="relative z-10 flex min-h-[15rem] w-full items-center justify-center">
           <img
-            src="/brand/motorboy-mark.svg"
-            alt=""
-            aria-hidden="true"
-            width="100"
-            height="100"
+            src="/brand/motorboy-mascot.png"
+            alt="MotorBoy mascot"
+            width="221"
+            height="720"
             decoding="async"
-            className="mb-4 aspect-square h-16 w-16 shrink-0 object-contain opacity-90 sm:h-20 sm:w-20"
+            fetchPriority="high"
+            className="h-[15rem] w-auto max-w-full shrink-0 object-contain drop-shadow-[0_12px_28px_rgb(157_78_221_/_22%)] sm:h-[18rem] md:h-[20rem]"
           />
-          <p className="text-[10px] font-bold tracking-[0.2em] text-[var(--mb-cyan)]">
-            HERO CHARACTER
-          </p>
-          <p className="mt-2 text-sm font-semibold text-[var(--mb-text)]">
-            MotorBoy AI Co-Pilot
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--mb-muted)]">
-            Dedicated character artwork slot — kept separate from the floating assistant.
-          </p>
         </div>
         <span className="absolute bottom-3 right-4 text-[9px] font-mono tracking-[0.16em] text-[var(--mb-muted)]/60">
-          CHARACTER ART / 8 STATES
+          MOTORBOY / AI CO-PILOT
         </span>
       </div>
     </div>
