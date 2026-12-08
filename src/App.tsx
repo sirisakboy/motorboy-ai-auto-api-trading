@@ -939,9 +939,9 @@ export const App: React.FC = () => {
           )}
 
           {/* Main Container */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 overflow-x-hidden">
+          <main className="mx-auto min-h-[60vh] w-full max-w-7xl flex-1 overflow-x-clip px-3 py-4 sm:px-4 sm:py-6">
             {/* 2-Column Responsive Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
               {/* Main Column: Chart + Asset Tabs & Cards (col-span-8) */}
               <div className="lg:col-span-8 space-y-6">
                 {/* Asset Tabs & Filter — Floating Action Sidebar Style Bar */}
@@ -985,8 +985,8 @@ export const App: React.FC = () => {
                       </div>
 
                       {/* Right Action Group: Search Bar + News & AI Hub Button */}
-                      <div className="flex items-center gap-2">
-                        <div className="relative flex-1 sm:flex-initial">
+                      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto">
+                        <div className="relative min-w-0 flex-1 basis-full sm:basis-auto">
                           <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" />
                           <input
                             type="text"
