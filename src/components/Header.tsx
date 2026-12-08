@@ -142,8 +142,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-7xl mx-auto px-2 sm:px-4 h-16 flex items-center justify-between gap-1">
         {/* Logo & Brand */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5 min-w-0">
-          <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-lg sm:rounded-xl bg-[#131826] border border-[#1E2638] flex items-center justify-center text-lg shadow-xs">
-            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#818CF8] fill-[#818CF8]" />
+          <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-lg sm:rounded-xl bg-gradient-to-br from-[#9D4EDD]/20 to-[#FF2E63]/10 border border-[#9D4EDD]/35 flex items-center justify-center text-lg shadow-xs">
+            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#C77DFF] fill-[#C77DFF]" />
           </div>
 
           <div className="min-w-0">
@@ -151,10 +151,10 @@ export const Header: React.FC<HeaderProps> = ({
               <span className={`font-black text-xs sm:text-base tracking-tight ${isDark ? 'text-slate-100' : 'text-[#0F172A]'}`}>
                 MOTORBOY
               </span>
-              <span className="font-black text-xs sm:text-base tracking-tight text-[#818CF8]">
+              <span className="font-black text-xs sm:text-base tracking-tight text-[#9D4EDD]">
                 AI
               </span>
-              <span className="bg-[#818CF8]/15 border border-[#818CF8]/30 text-[#A5B4FC] text-[8px] sm:text-[9px] font-extrabold px-1 py-0.5 rounded-md">
+              <span className="bg-[#9D4EDD]/15 border border-[#9D4EDD]/30 text-[#C77DFF] text-[8px] sm:text-[9px] font-extrabold px-1 py-0.5 rounded-md">
                 PRO
               </span>
             </div>
@@ -203,8 +203,8 @@ export const Header: React.FC<HeaderProps> = ({
             title={useThb ? `เรท USD/THB ${usdThbRate.toFixed(2)}${usdThbLive ? ' (live)' : ' (สำรอง)'}` : 'แสดงราคาเป็นบาท'}
             className={`px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-bold transition-all ${
               isDark
-                ? 'bg-[#131826] border-[#1E2638] text-[#818CF8] hover:border-[#818CF8]'
-                : 'bg-white border-[#E2E8F0] text-[#6366F1] hover:border-[#6366F1]'
+                ? 'bg-[#131826] border-[#1E2638] text-[#9D4EDD] hover:border-[#9D4EDD]'
+                : 'bg-white border-[#E2E8F0] text-[#9D4EDD] hover:border-[#9D4EDD]'
             }`}
           >
             <span className="sm:hidden">{useThb ? '฿' : '$'}</span>
@@ -217,9 +217,9 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onToggleNotifications}
               className={`${iconBtn(
-                'bg-[#131826] border-[#1E2638] hover:border-[#818CF8]',
-                'bg-white border-[#E2E8F0] hover:border-[#6366F1]'
-              )} ${notifEnabled ? 'text-[#818CF8]' : 'text-[#94A3B8]'}`}
+                'bg-[#131826] border-[#1E2638] hover:border-[#9D4EDD]',
+                'bg-white border-[#E2E8F0] hover:border-[#9D4EDD]'
+              )} ${notifEnabled ? 'text-[#9D4EDD]' : 'text-[#94A3B8]'}`}
               aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
@@ -238,8 +238,8 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
                 className={`${iconBtn(
-                  'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#818CF8]',
-                  'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#6366F1]'
+                  'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#9D4EDD]',
+                  'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#9D4EDD]'
                 )}`}
                 aria-label="เครื่องมือ"
                 aria-expanded={toolsOpen}
@@ -299,8 +299,8 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onOpenSettings}
             className={iconBtn(
-              'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#818CF8]',
-              'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#6366F1]'
+              'bg-[#131826] border-[#1E2638] text-slate-100 hover:border-[#9D4EDD]',
+              'bg-white border-[#E2E8F0] text-[#0F172A] hover:border-[#9D4EDD]'
             )}
             aria-label="Settings"
             data-testid="settings_btn"
@@ -315,11 +315,11 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'User'}
-                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#818CF8]/50 object-cover"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#9D4EDD]/50 object-cover"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#818CF8]/20 border border-[#818CF8]/40 flex items-center justify-center text-[#A5B4FC]">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#9D4EDD]/20 border border-[#9D4EDD]/40 flex items-center justify-center text-[#C77DFF]">
                   <UserIcon className="w-4 h-4" />
                 </div>
               )}
