@@ -42,6 +42,7 @@ import { categorizeHeadlinesWithGemini } from './services/headlineCategorization
 import { t } from './i18n';
 import { getLiveUsdThb } from './utils';
 import { Header } from './components/Header';
+import { BrandHero } from './components/BrandHero';
 import { CryptoCard } from './components/CryptoCard';
 import { ForexCard } from './components/ForexCard';
 import { StockCard } from './components/StockCard';
@@ -922,6 +923,8 @@ export const App: React.FC = () => {
         drawdownBreachCount={breachedDrawdownAssets.length}
       />
 
+      <BrandHero onOpenAI={() => setShowChat(true)} />
+
           {/* Drawdown Visual Alert Banner */}
           {!drawdownDismissed && criticalOrExtremeAssets.length > 0 && (
             <DrawdownAlertBanner
@@ -939,7 +942,7 @@ export const App: React.FC = () => {
           )}
 
           {/* Main Container */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 overflow-x-hidden">
+          <main id="market-dashboard" className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 overflow-x-hidden">
             {/* 2-Column Responsive Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Main Column: Chart + Asset Tabs & Cards (col-span-8) */}
