@@ -43,6 +43,7 @@ import { t } from './i18n';
 import { getLiveUsdThb } from './utils';
 import { Header } from './components/Header';
 import { BrandHero } from './components/BrandHero';
+import { MascotOverlay } from './components/MascotOverlay';
 import { CryptoCard } from './components/CryptoCard';
 import { ForexCard } from './components/ForexCard';
 import { StockCard } from './components/StockCard';
@@ -180,6 +181,11 @@ export const App: React.FC = () => {
   const [showGmail, setShowGmail] = useState<boolean>(false);
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showChat, setShowChat] = useState<boolean>(false);
+  const [chatInitialPrompt, setChatInitialPrompt] = useState<string>('');
+  const handleOpenChat = useCallback((question?: string) => {
+    setChatInitialPrompt(question ?? '');
+    setShowChat(true);
+  }, []);
   const [showRiskCalc, setShowRiskCalc] = useState<boolean>(false);
   const [showDrawdownModal, setShowDrawdownModal] = useState<boolean>(false);
   const [drawdownDismissed, setDrawdownDismissed] = useState<boolean>(false);
@@ -915,7 +921,7 @@ export const App: React.FC = () => {
         onOpenSettings={() => setShowSettings(true)}
         onOpenGmail={() => setShowGmail(true)}
         onOpenCalendar={() => setShowCalendar(true)}
-        onOpenChat={() => setShowChat(true)}
+        onOpenChat={handleOpenChat}
         onOpenRiskCalc={() => setShowRiskCalc(true)}
         onOpenDrawdown={() => setShowDrawdownModal(true)}
         onOpenAtsMatrix={() => setShowAtsMatrixModal(true)}
@@ -923,7 +929,15 @@ export const App: React.FC = () => {
         drawdownBreachCount={breachedDrawdownAssets.length}
       />
 
-      <BrandHero onOpenAI={() => setShowChat(true)} />
+      <BrandHero onOpenAI={() => handleOpenChat()} />
+      <MascotOverlay
+        cryptoList={cryptoList}
+        signals={signals}
+        useThb={useThb}
+        usdThbRate={usdThbRate}
+        geminiApiKey={geminiApiKey}
+        onOpenChat={handleOpenChat}
+      />
 
           {/* Drawdown Visual Alert Banner */}
           {!drawdownDismissed && criticalOrExtremeAssets.length > 0 && (
@@ -1507,7 +1521,11 @@ export const App: React.FC = () => {
           {showChat && (
             <ChatModal
               isOpen={showChat}
-              onClose={() => setShowChat(false)}
+              onClose={() => {
+                setShowChat(false);
+                setChatInitialPrompt('');
+              }}
+              initialPrompt={chatInitialPrompt}
               user={user}
               cryptoList={cryptoList}
               forexRates={forexRates}
