@@ -137,19 +137,19 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
     <section
       aria-label="AI Analysis"
       data-testid="ai-analysis-panel"
-      className="rounded-[20px] bg-[#141725] border border-white/[0.07] p-4 shadow-lg space-y-3.5"
+      className="rounded-[20px] bg-[#141426] border border-white/[0.07] p-4 shadow-lg space-y-3.5"
     >
       {/* Panel Header */}
       <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.07]">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-lg bg-[#7C6CFF]/20 border border-[#7C6CFF]/40 flex items-center justify-center text-[#A89FFF] shrink-0">
+            <span className="w-6 h-6 rounded-lg bg-[#9D4EDD]/20 border border-[#9D4EDD]/40 flex items-center justify-center text-[#C77DFF] shrink-0">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             </span>
             <h2 className="text-white font-bold text-sm tracking-tight truncate">
               AI Analysis
             </h2>
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#4CC9F0]/15 border border-[#4CC9F0]/35 text-[#4CC9F0]">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#00D9FF]/15 border border-[#00D9FF]/35 text-[#00D9FF]">
               2-Stage Verify
             </span>
           </div>
@@ -166,7 +166,7 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
           className="px-2.5 py-1.5 rounded-xl bg-[#222640] hover:bg-[#2A2F4F] border border-white/[0.07] text-[#ECEAF4] text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
         >
           <RefreshCw
-            className={`w-3.5 h-3.5 text-[#A89FFF] ${isRefreshing ? 'animate-spin' : ''}`}
+            className={`w-3.5 h-3.5 text-[#C77DFF] ${isRefreshing ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
           <span>{isRefreshing ? 'กำลังตรวจ…' : 'วิเคราะห์ใหม่'}</span>
@@ -191,8 +191,8 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
             <div className="h-3 w-full rounded bg-[#222640]/80" />
             <div className="h-3 w-4/5 rounded bg-[#222640]/80" />
           </div>
-          <div className="rounded-2xl bg-[#1C1F2E] border border-[#7C6CFF]/20 p-3 space-y-2">
-            <div className="h-3.5 w-44 rounded bg-[#7C6CFF]/25" />
+          <div className="rounded-2xl bg-[#1C1F2E] border border-[#9D4EDD]/20 p-3 space-y-2">
+            <div className="h-3.5 w-44 rounded bg-[#9D4EDD]/25" />
             <div className="h-3 w-full rounded bg-[#222640]" />
             <div className="h-3 w-5/6 rounded bg-[#222640]" />
           </div>
@@ -205,7 +205,7 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
           {/* RSS Source + Headline */}
           <div className="rounded-2xl bg-[#1C1F2E] border border-white/[0.07] p-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4CC9F0]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#00D9FF]">
                 <Rss className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span data-testid="ai-analysis-rss-source">{activeRecord.rssSource}</span>
               </span>
@@ -218,7 +218,7 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
                   href={activeRecord.rssUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#A89FFF] inline-flex items-start gap-1"
+                  className="hover:text-[#C77DFF] inline-flex items-start gap-1"
                 >
                   <span>{activeRecord.headline}</span>
                   <ExternalLink className="w-3 h-3 shrink-0 mt-1 text-[#8B88A0]" aria-hidden="true" />
@@ -232,10 +232,10 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
           {/* Stage 1: [Cloudflare AI Result] */}
           <div
             data-testid="cloudflare-ai-result"
-            className="rounded-2xl bg-[#1C1F2E]/80 border border-[#4CC9F0]/25 p-3 space-y-1.5"
+            className="rounded-2xl bg-[#1C1F2E]/80 border border-[#00D9FF]/25 p-3 space-y-1.5"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#4CC9F0]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#00D9FF]">
                 <Cloud className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>[Cloudflare AI Result]</span>
               </span>
@@ -258,10 +258,10 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
           {/* Stage 2: [Final Verified by Main AI] */}
           <div
             data-testid="main-ai-verified-result"
-            className="rounded-2xl bg-gradient-to-br from-[#7C6CFF]/12 via-[#1C1F2E] to-[#4CC9F0]/8 border border-[#7C6CFF]/40 p-3 space-y-2"
+            className="rounded-2xl bg-gradient-to-br from-[#9D4EDD]/12 via-[#1C1F2E] to-[#00D9FF]/8 border border-[#9D4EDD]/40 p-3 space-y-2"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#A89FFF]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#C77DFF]">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#7EE0B5] shrink-0" aria-hidden="true" />
                 <span>[Final Verified by Main AI]</span>
               </span>
@@ -295,7 +295,7 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
                 className="h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.min(100, Math.max(0, activeRecord.confidenceScore))}%`,
-                  background: 'linear-gradient(90deg, #7C6CFF 0%, #4CC9F0 60%, #7EE0B5 100%)',
+                  background: 'linear-gradient(90deg, #9D4EDD 0%, #00D9FF 60%, #7EE0B5 100%)',
                 }}
               />
             </div>
@@ -317,7 +317,7 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
                       aria-label={`ดูผลวิเคราะห์ข่าวที่ ${idx + 1}`}
                       className={`w-5 h-5 rounded-full text-[10px] font-bold tabular-nums ${
                         idx === activeIndex
-                          ? 'bg-[#7C6CFF] text-[#0F1117]'
+                          ? 'bg-[#9D4EDD] text-[#0F1117]'
                           : 'bg-[#222640] text-[#A7A4B8] hover:text-white'
                       }`}
                     >
@@ -360,7 +360,7 @@ export const AiAnalysisPanel: React.FC<AiAnalysisPanelProps> = ({
           <button
             type="button"
             onClick={() => void runBackgroundAnalysis()}
-            className="px-3 py-1.5 rounded-xl bg-[#7C6CFF] text-[#0F1117] text-xs font-bold"
+            className="px-3 py-1.5 rounded-xl bg-[#9D4EDD] text-[#0F1117] text-xs font-bold"
           >
             เริ่มวิเคราะห์ทันที
           </button>
