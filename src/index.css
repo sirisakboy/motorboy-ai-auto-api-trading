@@ -4,8 +4,6 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    text-rendering: optimizeLegibility;
     font-synthesis: none;
   }
 
