@@ -66,6 +66,11 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Keep keyboard focus inside the modal and return it to the invoking control on close.
   useEffect(() => {
@@ -81,7 +86,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -115,7 +120,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
       document.removeEventListener('keydown', handleDialogKeyDown);
       previouslyFocused?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   // Realtime subscription to the unified chat room
   useEffect(() => {
