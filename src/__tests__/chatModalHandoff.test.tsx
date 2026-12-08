@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ChatModal } from '../components/ChatModal';
 import { sendRoomMessage } from '../services/chatRoomService';
 
@@ -45,6 +45,41 @@ describe('ChatModal mascot handoff', () => {
 
     expect(input.value).toBe('ช่วยวิเคราะห์ BTC จากข้อมูลล่าสุด');
     expect(sendRoomMessage).not.toHaveBeenCalled();
+  });
+
+  it('exposes an accessible dialog, traps keyboard focus, and closes on Escape', () => {
+    const onClose = vi.fn();
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+
+    render(<ChatModal isOpen onClose={onClose} />);
+
+    const dialog = screen.getByRole('dialog', { name: /AI Deep Analyze/i });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(dialog);
+
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    );
+    expect(focusable.length).toBeGreaterThan(1);
+
+    focusable[focusable.length - 1].focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(focusable[0]);
+
+    focusable[0].focus();
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(focusable[focusable.length - 1]);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 
   it('does not populate a draft when no handoff question is supplied', () => {
