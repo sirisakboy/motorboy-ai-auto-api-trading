@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, 'arena/**']
+    branches: [main, 'arena/**', 'rcmb-shop']
   pull_request:
-    branches: [main]
+    branches: [main, 'rcmb-shop']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -36,7 +36,7 @@ jobs:
 
       - name: Legacy repository typecheck (baseline audit)
         id: legacy-typecheck
-        continue-on-error: true
+        continue-on-error: ${{ github.ref != 'refs/heads/rcmb-shop' && github.base_ref != 'rcmb-shop' }}
         run: npm run typecheck
 
       - name: Legacy unit tests (baseline audit)
