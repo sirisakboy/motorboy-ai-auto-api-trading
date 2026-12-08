@@ -4,79 +4,104 @@ interface BrandHeroProps {
   onOpenAI: () => void;
 }
 
+/**
+ * Phase 2: structural Hero layout only.
+ * The hero art slot is intentionally separate from MascotOverlay: the existing
+ * full-body mascot asset is reserved for the draggable AI companion.
+ */
 export const BrandHero: React.FC<BrandHeroProps> = ({ onOpenAI }) => (
   <section
     aria-labelledby="brand-hero-title"
     className="relative isolate mx-auto w-full max-w-7xl overflow-hidden px-4 pt-5 sm:px-6 sm:pt-7"
   >
-    <div className="pointer-events-none absolute inset-x-4 inset-y-5 -z-10 rounded-[2rem] bg-[radial-gradient(ellipse_at_18%_35%,rgba(157,78,221,0.18),transparent_48%),radial-gradient(ellipse_at_82%_70%,rgba(0,217,255,0.10),transparent_42%)]" />
-    <div className="relative grid min-h-[19rem] grid-cols-1 items-center gap-5 overflow-hidden rounded-[1.75rem] border border-[#9D4EDD]/25 bg-[#11111F]/95 px-5 py-6 shadow-[0_18px_60px_rgba(0,0,0,0.24)] sm:min-h-[22rem] sm:grid-cols-[minmax(0,1.15fr)_minmax(15rem,0.85fr)] sm:px-8 lg:px-10">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-4 inset-y-5 -z-10 rounded-[2rem] bg-[radial-gradient(ellipse_at_18%_35%,rgb(157_78_221_/_14%),transparent_48%),radial-gradient(ellipse_at_82%_70%,rgb(0_217_255_/_8%),transparent_42%)]"
+    />
+
+    <div className="relative grid min-h-[32rem] grid-cols-1 items-center gap-6 overflow-hidden rounded-[1.75rem] border border-[var(--mb-border)] bg-[var(--mb-surface)]/95 px-5 py-6 shadow-[0_18px_60px_rgb(0_0_0_/_22%)] sm:min-h-[25rem] sm:px-8 sm:py-8 md:grid-cols-[minmax(0,1.1fr)_minmax(16rem,0.9fr)] lg:gap-8 lg:px-10">
       <div className="relative z-10 min-w-0">
-        <div className="mb-4 flex h-11 w-52 max-w-full items-center">
+        <div className="mb-4 flex h-10 w-56 max-w-full items-center sm:h-11 sm:w-64">
           <img
             src="/brand/motorboy-logo-dark.png"
             alt="MotorBoy"
-            width="256"
-            height="64"
+            width="300"
+            height="66"
             decoding="async"
+            fetchPriority="high"
             className="h-full w-full object-contain object-left"
           />
         </div>
-        <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#00D9FF]/25 bg-[#00D9FF]/[0.07] px-3 py-1 text-[10px] font-bold tracking-[0.18em] text-[#78E8FA]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#00D9FF]" />
+
+        <p className="mb-3 inline-flex min-h-7 items-center gap-2 rounded-full border border-[var(--mb-cyan)]/25 bg-[var(--mb-cyan)]/[0.07] px-3 py-1 text-[10px] font-bold tracking-[0.18em] text-[#78E8FA]">
+          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--mb-cyan)]" />
           RACING <span className="text-white/30">•</span> TECH <span className="text-white/30">•</span> AI
         </p>
+
         <h1
           id="brand-hero-title"
-          className="max-w-2xl text-balance text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl lg:text-[2.65rem]"
+          className="max-w-2xl text-balance text-[clamp(1.8rem,5vw,3.15rem)] font-black leading-[1.08] tracking-tight text-[var(--mb-text)]"
         >
           MOTORBOY AI
-          <span className="block bg-gradient-to-r from-[#C77DFF] via-[#9D4EDD] to-[#FF2E63] bg-clip-text text-transparent">
-            AUTO API TRADING
-          </span>
+          <span className="mb-gradient-text block">AUTO API TRADING</span>
         </h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#A0A0B2] sm:text-[15px]">
+
+        <p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--mb-muted)] sm:text-[15px]">
           Market intelligence across crypto, forex and global equities — with live data,
           news context and AI-assisted research in one workspace.
         </p>
+
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <a
             href="#market-dashboard"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#9D4EDD] to-[#7B35BD] px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_24px_rgba(157,78,221,0.22)] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(157,78,221,0.3)]"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[var(--mb-primary)] px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_24px_rgb(157_78_221_/_20%)] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgb(157_78_221_/_28%)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--mb-secondary)]"
           >
             Explore Dashboard
           </a>
           <button
             type="button"
             onClick={onOpenAI}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#C77DFF]/35 bg-[#C77DFF]/[0.07] px-5 py-2.5 text-sm font-semibold text-[#E7C9FF] hover:border-[#C77DFF]/70 hover:bg-[#C77DFF]/[0.12]"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-[var(--mb-secondary)]/35 bg-[var(--mb-secondary)]/[0.07] px-5 py-2.5 text-sm font-semibold text-[#E7C9FF] hover:border-[var(--mb-secondary)]/70 hover:bg-[var(--mb-secondary)]/[0.12] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--mb-secondary)]"
           >
             Open AI Assistant
           </button>
         </div>
-        <p className="mt-4 text-[10px] font-mono tracking-wide text-[#74748A]">
-          MULTI-ASSET INTELLIGENCE <span className="px-1.5 text-[#9D4EDD]">/</span> BUILT FOR CLARITY
+
+        <p className="mt-5 text-[10px] font-mono tracking-wide text-[var(--mb-muted)]/75">
+          MULTI-ASSET INTELLIGENCE <span className="px-1.5 text-[var(--mb-secondary)]">/</span> BUILT FOR CLARITY
         </p>
       </div>
 
-      <div className="relative flex min-h-[13rem] items-end justify-center sm:min-h-[19rem] sm:justify-end">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-5 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-[#9D4EDD]/20 blur-3xl sm:left-[58%] sm:h-56 sm:w-56"
-        />
-        <img
-          src="/brand/motorboy-mascot.png"
-          alt="MotorBoy brand character"
-          width="221"
-          height="720"
-          decoding="async"
-          fetchPriority="high"
-          className="relative z-10 h-[15rem] w-auto max-w-full object-contain object-bottom drop-shadow-[0_12px_32px_rgba(157,78,221,0.22)] sm:h-[19rem] lg:h-[21rem]"
-        />
-        <div className="absolute bottom-4 right-2 z-20 rounded-xl border border-[#00D9FF]/25 bg-[#0C0C14]/85 px-3 py-2 shadow-lg backdrop-blur">
-          <p className="text-[9px] font-bold tracking-[0.16em] text-[#00D9FF]">MOTORBOY AI</p>
-          <p className="mt-0.5 text-[10px] text-[#D8D5E3]">Your market co-pilot</p>
+      <div
+        aria-label="MotorBoy AI character artwork area"
+        className="relative isolate flex min-h-[15rem] min-w-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--mb-border)] bg-[radial-gradient(ellipse_at_50%_45%,rgb(157_78_221_/_12%),transparent_62%),linear-gradient(145deg,rgb(20_20_38_/_85%),rgb(12_12_20_/_96%))] px-4 py-6 sm:min-h-[18rem] md:min-h-[21rem]"
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-4 rounded-xl border border-dashed border-[var(--mb-secondary)]/20" />
+        <div aria-hidden="true" className="pointer-events-none absolute h-40 w-40 rounded-full border border-[var(--mb-cyan)]/15 sm:h-52 sm:w-52" />
+        <div aria-hidden="true" className="pointer-events-none absolute h-28 w-28 rounded-full border border-[var(--mb-secondary)]/20 sm:h-36 sm:w-36" />
+        <div className="relative z-10 flex max-w-xs flex-col items-center text-center">
+          <img
+            src="/brand/motorboy-mark.svg"
+            alt=""
+            aria-hidden="true"
+            width="100"
+            height="100"
+            decoding="async"
+            className="mb-4 aspect-square h-16 w-16 shrink-0 object-contain opacity-90 sm:h-20 sm:w-20"
+          />
+          <p className="text-[10px] font-bold tracking-[0.2em] text-[var(--mb-cyan)]">
+            HERO CHARACTER
+          </p>
+          <p className="mt-2 text-sm font-semibold text-[var(--mb-text)]">
+            MotorBoy AI Co-Pilot
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--mb-muted)]">
+            Dedicated character artwork slot — kept separate from the floating assistant.
+          </p>
         </div>
+        <span className="absolute bottom-3 right-4 text-[9px] font-mono tracking-[0.16em] text-[var(--mb-muted)]/60">
+          CHARACTER ART / 8 STATES
+        </span>
       </div>
     </div>
   </section>
