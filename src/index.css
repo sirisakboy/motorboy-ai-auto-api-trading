@@ -4,16 +4,18 @@
 
 :root {
   color-scheme: dark;
-  --mb-bg: #0f172a;
-  --mb-surface: #151f33;
-  --mb-surface-raised: #1e293b;
-  --mb-primary: #00d9ff;
+  --mb-bg: #0c0c14;
+  --mb-surface: #141426;
+  --mb-surface-raised: #1a1a2e;
+  --mb-primary: #9d4edd;
   --mb-success: #00ff94;
-  --mb-danger: #ff3d5a;
+  --mb-danger: #ff2e63;
   --mb-warning: #ffb800;
   --mb-text: #f8fafc;
-  --mb-muted: #94a3b8;
-  --mb-border: rgb(148 163 184 / 14%);
+  --mb-muted: #a0a0b2;
+  --mb-secondary: #c77dff;
+  --mb-cyan: #00d9ff;
+  --mb-border: rgb(199 125 255 / 14%);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -81,7 +83,7 @@
 
   ::selection {
     color: #07111f;
-    background: rgb(0 217 255 / 75%);
+    background: rgb(157 78 221 / 75%);
   }
 }
 
@@ -91,8 +93,8 @@
 }
 
 @keyframes gentleGlow {
-  0%, 100% { filter: drop-shadow(0 0 12px rgb(0 217 255 / 14%)); }
-  50% { filter: drop-shadow(0 0 18px rgb(0 217 255 / 25%)); }
+  0%, 100% { filter: drop-shadow(0 0 12px rgb(157 78 221 / 14%)); }
+  50% { filter: drop-shadow(0 0 18px rgb(199 125 255 / 24%)); }
 }
 
 @keyframes calmMarquee {
@@ -151,4 +153,29 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
   background-clip: padding-box;
+}
+
+
+/* MotorBoy brand atmosphere — decorative layers remain non-interactive. */
+.mb-brand-glow {
+  background:
+    radial-gradient(ellipse at 82% 12%, rgb(157 78 221 / 13%), transparent 48%),
+    radial-gradient(ellipse at 8% 92%, rgb(255 46 99 / 8%), transparent 42%);
+}
+
+.mb-neon-border {
+  border-color: rgb(157 78 221 / 22%);
+  box-shadow: inset 0 1px 0 rgb(199 125 255 / 5%);
+}
+
+.mb-neon-border:hover {
+  border-color: rgb(199 125 255 / 58%);
+  box-shadow: 0 0 22px rgb(157 78 221 / 12%);
+}
+
+.mb-gradient-text {
+  background: linear-gradient(100deg, #c77dff 0%, #9d4edd 54%, #ff2e63 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
