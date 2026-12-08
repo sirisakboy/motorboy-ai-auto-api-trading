@@ -4,6 +4,11 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { ChatModal } from '../components/ChatModal';
 import { sendRoomMessage } from '../services/chatRoomService';
 
+Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+  configurable: true,
+  value: vi.fn(),
+});
+
 vi.mock('../services/chatRoomService', () => ({
   GLOBAL_ROOM_ID: 'global',
   subscribeRoomMessages: vi.fn(() => () => {}),
