@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, Settings, Zap, LogOut, User as UserIcon, Mail, Calendar as CalendarIcon, MessageSquare, Calculator, LayoutGrid, X, Radio, TrendingDown, Volume2, VolumeX } from 'lucide-react';
+import { Bell, Settings, LogOut, User as UserIcon, Mail, Calendar as CalendarIcon, MessageSquare, Calculator, LayoutGrid, X, Radio, TrendingDown, Volume2, VolumeX } from 'lucide-react';
 import { CryptoCoin } from '../types';
 import { TickerBar } from './TickerBar';
 
@@ -143,7 +143,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Logo & Brand */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5 min-w-0">
           <div className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 rounded-lg sm:rounded-xl bg-gradient-to-br from-[#9D4EDD]/20 to-[#FF2E63]/10 border border-[#9D4EDD]/35 flex items-center justify-center text-lg shadow-xs">
-            <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-[#C77DFF] fill-[#C77DFF]" />
+            <img src="/brand/motorboy-mark.svg" alt="" aria-hidden="true" width="36" height="36" decoding="async" className="h-full w-full object-contain p-1" />
           </div>
 
           <div className="min-w-0">
