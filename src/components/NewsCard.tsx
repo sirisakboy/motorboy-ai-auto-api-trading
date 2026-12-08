@@ -180,12 +180,12 @@ export const NewsCard: React.FC<NewsCardProps> = ({
   return (
     <div
       id="market-news-container"
-      className="w-full rounded-[18px] bg-[#1A1D29] border border-[#252A3A] p-4 shadow-lg flex flex-col space-y-3.5"
+      className="w-full rounded-[18px] bg-[#141426] border border-[#9D4EDD]/20 p-4 shadow-lg flex flex-col space-y-3.5"
     >
       {/* Header with MSN Money & Auto-Analysis Status */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-pulse" />
+          <div className="w-2.5 h-2.5 rounded-full bg-[#9D4EDD] animate-pulse" />
           <h3 className="text-white font-bold text-sm">
             ข่าวสาร & วิเคราะห์ AI (Poolside)
           </h3>
@@ -209,7 +209,7 @@ export const NewsCard: React.FC<NewsCardProps> = ({
             href={MSN_MONEY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0284C7]/20 hover:bg-[#0284C7]/30 border border-[#0284C7]/40 text-[#38BDF8] text-xs font-semibold transition-all hover:scale-[1.02]"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#00D9FF]/10 hover:bg-[#00D9FF]/15 border border-[#00D9FF]/25 text-[#00D9FF] text-xs font-semibold transition-all hover:scale-[1.02]"
             title="เปิดเว็บไซต์ MSN Money ประเทศไทย"
           >
             <Globe className="w-3.5 h-3.5" />
@@ -220,7 +220,7 @@ export const NewsCard: React.FC<NewsCardProps> = ({
       </div>
 
       {/* Market Impact Overview Bar (Glanceable & Calm for Busy Office Workers) */}
-      <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#0F1117] border border-[#252A3A] text-xs text-slate-300 gap-2 flex-wrap shadow-inner">
+      <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#0c0c14] border border-[#9D4EDD]/15 text-xs text-slate-300 gap-2 flex-wrap shadow-inner">
         <div className="flex items-center gap-1.5 font-semibold text-white">
           <Flame className="w-3.5 h-3.5 text-[#f9df7b]" />
           <span>ระดับผลกระทบต่อตลาด (Market Impact):</span>
@@ -328,7 +328,7 @@ export const NewsCard: React.FC<NewsCardProps> = ({
             </button>
 
             {showAutoDrawer && (
-              <div className="mt-2 p-3 rounded-lg bg-[#0F1117] border border-[#252A3A] space-y-2 text-xs">
+              <div className="mt-2 p-3 rounded-lg bg-[#0c0c14] border border-[#9D4EDD]/15 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white text-xs">
                     {latestAutoResult.headline}
