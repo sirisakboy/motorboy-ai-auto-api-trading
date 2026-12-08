@@ -3,19 +3,54 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    text-rendering: optimizeLegibility;
+    font-synthesis: none;
+  }
+
+  html {
+    min-width: 320px;
+    min-height: 100%;
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+  }
+
   body {
+    min-width: 320px;
+    min-height: 100vh;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.5s ease-in-out, color 0.5s ease-in-out;
+    overscroll-behavior-y: contain;
   }
 
-  code, pre {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(129 140 248 / 0.9);
+    outline-offset: 2px;
+  }
+
+  code,
+  pre {
     font-family: 'JetBrains Mono', monospace;
   }
 }
 
-/* Soothing slowed-down (20-30% slower) animations to match healing nature audio */
 @keyframes calmPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.75; transform: scale(1.015); }
@@ -43,12 +78,28 @@
   animation: calmMarquee 42s linear infinite;
 }
 
-/* Global 20-30% smoother card & UI hover transitions */
-*, *::before, *::after {
-  transition-duration: 400ms;
+/* Reusable internal scrollers: prevent page-level horizontal overflow. */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-/* Custom Eye-Friendly Scrollbar */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keep animation inexpensive and respect the device motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -64,5 +115,5 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #f9df7b;
+  background: #64748B;
 }
