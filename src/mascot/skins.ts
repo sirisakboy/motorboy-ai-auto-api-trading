@@ -7,6 +7,7 @@ import { RUST_MODERN_COLORS } from './tokens';
  * Colour psychology from the spec (one palette per project so the eye never has
  * to re-learn what “green” means):
  *   · MASTER   Black #000000 + Lavender #7C6CFF (Calm System v2.0 brand)
+ *              (the TRADING skin follows the cybertech UI: purple #9D4EDD)
  *   · TRADING  LONG Mint #7EE0B5, SHORT Peach #F4A6A6, INFO Sky #4CC9F0
  *   · GARMENT  Black/Red PPE, clear glasses (not the old blue mask)
  *   · RACING   black/red racing suit + yellow caution
@@ -26,12 +27,12 @@ export const MASTER_BRAND = { black: '#000000', red: RUST_MODERN_COLORS.dangerRe
 
 const TRADING_PALETTE: Palette = {
   masterBlack: MASTER_BRAND.black,
-  primary: '#7C6CFF', // ← the app's existing brand accent (App.tsx / index.css)
+  primary: '#9D4EDD', // ← the app's existing brand accent (App.tsx / index.css)
   bull: '#7EE0B5',
   bear: '#F4A6A6',
-  signal: '#4CC9F0',
-  surface: '#0F1117',
-  border: '#222640',
+  signal: '#00D9FF',
+  surface: '#141426',
+  border: '#3A3150',
   label: 'Nong MotorBoy · Trader',
 };
 
@@ -70,7 +71,7 @@ export const TRADING_SKIN: MascotSkin = {
         return 'border-[#F4A6A6]/70 shadow-[0_8px_30px_rgba(244,166,166,0.22)]';
       case 'WORK_ANALYZE':
       case 'DRAG_FIBO':
-        return 'border-[#4CC9F0]/70 shadow-[0_8px_30px_rgba(76,201,240,0.22)]';
+        return 'border-[#00D9FF]/70 shadow-[0_8px_30px_rgba(0,217,255,0.18)]';
       default:
         return 'border-white/[0.07]';
     }

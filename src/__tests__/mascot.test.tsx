@@ -53,12 +53,14 @@ afterEach(() => {
 });
 
 describe('MascotOverlay — never blocks the UI', () => {
-  it('is a fixed, click-through layer above all modals (pointer-events-none on the wrapper)', () => {
+  it('is a fixed, click-through layer that stays under open dialogs', () => {
     render(<MascotOverlay />);
     const layer = screen.getByTestId('mascot-overlay');
     expect(layer.className).toContain('fixed');
     expect(layer.className).toContain('pointer-events-none');
-    expect(layer.className).toContain('z-[55]'); // above every modal (z-50)
+    // z-45 < z-50: the mascot must not float on top of a modal's backdrop
+    // (see "keep mascot overlay beneath modal dialogs").
+    expect(layer.className).toContain('z-[45]');
   });
 
   it('renders the transparent character as a draggable, accessible control', () => {
