@@ -174,3 +174,34 @@ traversal ไม่ทะลุไป Yahoo
 
 **Gates:** `npm run typecheck` ✓ · `npx vitest run` → **36 ไฟล์ / 413 เทสต์** ✓ · `npm run build` ✓
 **Smoke (prod, port 3213):** `/` = 200 + header ครบ, asset `Cache-Control: public, max-age=31536000, immutable`
+
+---
+
+## เหตุการณ์สำคัญที่พบระหว่างรอบนี้: `main` ถูกเขียนทับด้วย snapshot ที่ build ไม่ผ่าน
+
+หลังตรวจเสร็จและเปิด PR ปรากฏว่า `origin/main` ถูกแทนที่ด้วย commit เดียว `36eb446 "add img"`
+(293 ไฟล์, ไม่มี merge base กับ history เดิม ⇒ เป็น orphan snapshot ที่อัปโหลดทับ)
+
+**หลักฐานว่า snapshot นั้นไม่ใช่ main ที่สุขภาพดี:**
+
+| การตรวจ | ผล |
+| --- | --- |
+| `npm run typecheck` บน snapshot | **ล้มเหลว 54 errors** — `utils` ไม่มี `formatAsOf`/`formatPercent`, `types.ts` ไม่มี `CloudflareAiStatus`/`NewsCategory`, `apiClient` ไม่มี `SEED_SNAPSHOT_AT`, `buildDrawdownAssets` ไม่มี `autoPeaks` |
+| `server.ts` | 706 บรรทัด, ลงทะเบียน 14 route, **ไม่มี** `/api/gemini/mascot-action`, `/chat-stream`, `/api/archive/*` ที่ฝั่ง client เรียกใช้ |
+| `src/components/stocks/StockCardShell.tsx` | import `formatAsOf` (ของรอบล่าสุด) แต่ `src/utils.ts` เป็นเวอร์ชันเก่า ⇒ ไฟล์ผสมกันคนละรุ่น |
+
+คือเป็น "ไฟล์จากหลายรุ่นผสมกัน" (บางไฟล์ใหม่กว่าของเรา บางไฟล์เก่ากว่า) + รูปภาพ/ฟอนต์/firebase config ใหม่
+
+**สิ่งที่ทำ:** ไม่รวมโค้ดที่คอมไพล์ไม่ผ่านเข้า main — ทำ merge commit ที่ **คง history ของ snapshot ไว้**
+(กู้ไฟล์ใดก็ได้ด้วย `git show 36eb446:<path>`) แต่ tree ใช้ชุดที่ build ผ่าน แล้วดึงกลับมาเฉพาะ
+**asset ที่ไม่กระทบการคอมไพล์**: รูปภาพ 6 ไฟล์, ฟอนต์ `public/assets/fonts/*`, `song.mp3`,
+`public/_redirects`, `migrations/0001_init.sql`, ไฟล์ config ของ Firebase
+
+**สิ่งที่ยังไม่ถูกนำเข้า (อยู่ใน history ของ `36eb446` รอการตัดสินใจ):**
+`src/components/{AiAnalysisPanel,NewsIntelligenceLayout,BackgroundMusic,MomentumSparkline,GmailModal,CalendarModal}.tsx`,
+`src/services/{cloudflareAiService,gmailService,calendarService,newsTaxonomy}.ts`, `src/firebase.ts`,
+`src/cloudflare/rssAndAnalysisEngine.ts` — ทั้งชุดต้องมี `firebase` dependency + สมาชิกชนิดข้อมูลใหม่ใน `types.ts`
+จึงจะคอมไพล์ผ่าน ถ้าต้องการฟีเจอร์เหล่านี้ ควรทำเป็นรอบแยก (port types → ติดตั้ง firebase → ผูกเข้า App)
+
+**บทเรียน / ข้อเสนอ:** หลีกเลี่ยงการอัปโหลดไฟล์ทับ repo ผ่านเว็บ (จะทำให้ history ขาด) —
+ใช้ branch + PR หรือ `git push` จากเครื่องจริง และให้ CI (`typecheck · test · build`) เป็นประตูก่อน merge เสมอ
