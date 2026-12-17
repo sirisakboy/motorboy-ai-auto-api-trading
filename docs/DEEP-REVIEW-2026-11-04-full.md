@@ -197,11 +197,10 @@ traversal ไม่ทะลุไป Yahoo
 **asset ที่ไม่กระทบการคอมไพล์**: รูปภาพ 6 ไฟล์, ฟอนต์ `public/assets/fonts/*`, `song.mp3`,
 `public/_redirects`, `migrations/0001_init.sql`, ไฟล์ config ของ Firebase
 
-**สิ่งที่ยังไม่ถูกนำเข้า (อยู่ใน history ของ `36eb446` รอการตัดสินใจ):**
-`src/components/{AiAnalysisPanel,NewsIntelligenceLayout,BackgroundMusic,MomentumSparkline,GmailModal,CalendarModal}.tsx`,
-`src/services/{cloudflareAiService,gmailService,calendarService,newsTaxonomy}.ts`, `src/firebase.ts`,
-`src/cloudflare/rssAndAnalysisEngine.ts` — ทั้งชุดต้องมี `firebase` dependency + สมาชิกชนิดข้อมูลใหม่ใน `types.ts`
-จึงจะคอมไพล์ผ่าน ถ้าต้องการฟีเจอร์เหล่านี้ ควรทำเป็นรอบแยก (port types → ติดตั้ง firebase → ผูกเข้า App)
+**อัปเดต:** ชุดนี้ถูกนำเข้าครบแล้วใน PR #15 (merge UI refresh #12 + news layout #11)
+— ติดตั้ง `firebase`, เพิ่มชนิดข้อมูล `NewsCategory` / `RssFeedRecord` / `CloudflareAiStatus` /
+`DoubleCheckAnalysisRecord` และ `NewsArticle.publishedAt` / `.stale` (อิง `migrations/0001_init.sql`)
+แล้วผูก Gmail/Calendar modal เข้า `App.tsx`
 
 **บทเรียน / ข้อเสนอ:** หลีกเลี่ยงการอัปโหลดไฟล์ทับ repo ผ่านเว็บ (จะทำให้ history ขาด) —
 ใช้ branch + PR หรือ `git push` จากเครื่องจริง และให้ CI (`typecheck · test · build`) เป็นประตูก่อน merge เสมอ
