@@ -41,7 +41,11 @@ import { t } from './i18n';
 import { getLiveUsdThb, setActiveUsdThbRate } from './utils';
 import { useModalA11y } from './hooks/useModalA11y';
 import { Header } from './components/Header';
+import { BrandHero } from './components/BrandHero';
+import { MascotOverlay } from './components/MascotOverlay';
 import { CryptoCard } from './components/CryptoCard';
+import { GmailModal } from './components/GmailModal';
+import { CalendarModal } from './components/CalendarModal';
 import { ForexCard } from './components/ForexCard';
 import { StockCard } from './components/StockCard';
 import { ThaiStockCard } from './components/ThaiStockCard';
@@ -68,7 +72,6 @@ import {
   trackPeaks,
   type AutoPeakBook,
 } from './services/peakTracker';
-import { MascotOverlay } from './components/MascotOverlay';
 import { useMascotStore } from './services/mascotService';
 import {
   publishMascotFeed,
@@ -185,9 +188,16 @@ export const App: React.FC = () => {
   const [selectedSignal, setSelectedSignal] = useState<TradingSignal | null>(null);
   const [selectedForex, setSelectedForex] = useState<ForexPair | null>(null);
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [showGmail, setShowGmail] = useState<boolean>(false);
+  const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showChat, setShowChat] = useState<boolean>(false);
-  // A question carried from the mascot into the chat composer (never auto-sent).
-  const [chatSeed, setChatSeed] = useState<string>('');
+  // A question carried from the mascot (or the header's chat button) into the
+  // composer — pre-filled, never auto-sent.
+  const [chatInitialPrompt, setChatInitialPrompt] = useState<string>('');
+  const handleOpenChat = useCallback((question?: string) => {
+    setChatInitialPrompt(question?.trim() ?? '');
+    setShowChat(true);
+  }, []);
   const [showRiskCalc, setShowRiskCalc] = useState<boolean>(false);
   const [showDrawdownModal, setShowDrawdownModal] = useState<boolean>(false);
   const [drawdownDismissed, setDrawdownDismissed] = useState<boolean>(false);
@@ -800,10 +810,7 @@ export const App: React.FC = () => {
 
 
   /** One door to the chat: the mascot and the header both come through here. */
-  const openChat = useCallback((question?: string) => {
-    setChatSeed(question?.trim() ?? '');
-    setShowChat(true);
-  }, []);
+  const openChat = handleOpenChat;
 
   // Live action refs so dynamically registered Mascot capabilities never hit stale closures
   const actionDataRef = useRef({
@@ -1411,7 +1418,7 @@ export const App: React.FC = () => {
 
     <div
       className={`min-h-screen ${
-        isDark ? 'bg-[#0F1117] text-[#ECEAF4]' : 'bg-[#F8FAFC] text-[#0F172A]'
+        isDark ? 'bg-[#0C0C14] text-slate-100' : 'bg-[#F8FAFC] text-[#0F172A]'
       } flex flex-col font-sans transition-colors duration-200 overflow-x-hidden w-full max-w-[100vw]`}
     >
       {/* Toast Notification */}
@@ -1447,11 +1454,23 @@ export const App: React.FC = () => {
           setNotificationsEnabled(!notificationsEnabled)
         }
         onOpenSettings={() => setShowSettings(true)}
-        onOpenChat={openChat}
+        onOpenGmail={() => setShowGmail(true)}
+        onOpenCalendar={() => setShowCalendar(true)}
+        onOpenChat={handleOpenChat}
         onOpenRiskCalc={() => setShowRiskCalc(true)}
         onOpenDrawdown={() => setShowDrawdownModal(true)}
         onOpenAtsMatrix={() => setShowAtsMatrixModal(true)}
         drawdownBreachCount={breachedDrawdownAssets.length}
+      />
+
+      <BrandHero onOpenAI={() => handleOpenChat()} />
+      <MascotOverlay
+        cryptoList={cryptoList}
+        signals={signals}
+        useThb={useThb}
+        usdThbRate={usdThbRate}
+        geminiApiKey={geminiApiKey}
+        onOpenChat={handleOpenChat}
       />
 
           {/* Drawdown Visual Alert Banner */}
@@ -1471,7 +1490,7 @@ export const App: React.FC = () => {
           )}
 
           {/* Main Container */}
-          <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 overflow-x-hidden">
+          <main id="market-dashboard" className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 overflow-x-hidden">
             {/* 2-Column Responsive Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Main Column: Chart + Asset Tabs & Cards (col-span-8) */}
@@ -2027,15 +2046,36 @@ export const App: React.FC = () => {
             isDark={isDark}
           />
 
+          {/* Gmail trading-alert hub */}
+          {showGmail && (
+            <GmailModal
+              isOpen={showGmail}
+              onClose={() => setShowGmail(false)}
+              userEmail={user?.email ?? null}
+              signals={signals}
+              isDark={isDark}
+            />
+          )}
+
+          {/* Calendar trading events */}
+          {showCalendar && (
+            <CalendarModal
+              isOpen={showCalendar}
+              onClose={() => setShowCalendar(false)}
+              userEmail={user?.email ?? null}
+              isDark={isDark}
+            />
+          )}
+
           {/* AI Deep Analyze Chat Room (AI 100%) */}
           {showChat && (
             <ChatModal
               isOpen={showChat}
               onClose={() => {
                 setShowChat(false);
-                setChatSeed('');
+                setChatInitialPrompt('');
               }}
-              initialQuestion={chatSeed}
+              initialPrompt={chatInitialPrompt}
               user={user}
               cryptoList={cryptoList}
               forexRates={forexRates}

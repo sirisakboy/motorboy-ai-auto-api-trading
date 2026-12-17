@@ -30,7 +30,8 @@ describe('security headers', () => {
     const csp = buildSecurityHeaders({ production: true })['Content-Security-Policy'];
     expect(csp).toContain("script-src 'self'");
     expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
-    expect(csp).toContain("style-src 'self' 'unsafe-inline'"); // React style props
+    expect(csp).toContain("style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"); // React style props + webfont CSS
+    expect(csp).toContain("font-src 'self' data: https://fonts.gstatic.com"); // webfont files
     expect(csp).toContain("connect-src 'self' https: wss:"); // REST + Binance socket
     expect(csp).toContain("object-src 'none'");
     expect(csp).not.toContain('upgrade-insecure-requests'); // http previews must work

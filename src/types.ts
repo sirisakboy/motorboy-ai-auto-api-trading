@@ -124,6 +124,58 @@ export interface ProjectDetails {
   targetBeneficiaries: string[];
 }
 
+export type NewsCategory =
+  | 'MSN_MONEY'
+  | 'CRYPTO'
+  | 'FOREX'
+  | 'MACRO'
+  | 'PROJECT_EXPANSION'
+  | 'YAHOO_WORLD'
+  | 'MITRADE'
+  | 'THAILAND'
+  | 'ASIA'
+  | 'GLOBAL'
+  | 'CENTRAL_BANKS'
+  | 'ECONOMY'
+  | 'CORPORATE'
+  | 'FOREX_MACRO'
+  | 'ENERGY_COMMODITIES'
+  | 'GEOPOLITICS'
+  | 'TECHNOLOGY_AI';
+
+export interface RssFeedRecord {
+  id?: number;
+  name: string;
+  url: string;
+  category: NewsCategory;
+  isEnabled?: boolean;
+  lastFetchedAt?: string | null;
+  lastStatus?: number;
+}
+
+/** Outcome of the free Cloudflare Workers AI stage of the double-check pipeline. */
+export type CloudflareAiStatus = 'OK' | 'QUOTA_EXCEEDED' | 'FALLBACK_MAIN_ONLY';
+
+/** One RSS headline analysed by Cloudflare Workers AI and then re-checked by the main AI. */
+export interface DoubleCheckAnalysisRecord {
+  /** Row id from D1 (numeric) or a client-generated id (string) before persisting. */
+  id: string | number;
+  rssItemId?: number | null;
+  rssSource: string;
+  rssUrl?: string;
+  headline: string;
+  cfAiModel: string;
+  cfAiResult: string;
+  cfAiStatus: CloudflareAiStatus;
+  mainAiModel: string;
+  mainAiVerdict: string;
+  mainAiSummary: string;
+  correctionsTh?: string;
+  sentiment: Sentiment;
+  confidenceScore: number;
+  timestamp: string;
+}
+
 export interface NewsArticle {
   id: string;
   title: string;
@@ -131,12 +183,16 @@ export interface NewsArticle {
   time: string;
   url: string;
   sentiment: Sentiment;
-  category?: 'MSN_MONEY' | 'CRYPTO' | 'FOREX' | 'MACRO' | 'PROJECT_EXPANSION' | 'YAHOO_WORLD' | 'MITRADE';
+  category?: NewsCategory;
   impact?: 'HIGH' | 'MEDIUM' | 'LOW';
   summary?: string;
   projectDetails?: ProjectDetails;
   isCurated?: boolean;
   fetchedAt?: string;
+  /** ISO timestamp parsed from the feed's pubDate, when the feed provides one. */
+  publishedAt?: string;
+  /** True when the cached copy is older than the refresh window. */
+  stale?: boolean;
 }
 
 export interface MarketHoursInfo {

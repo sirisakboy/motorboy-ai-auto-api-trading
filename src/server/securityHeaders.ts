@@ -58,9 +58,10 @@ export function buildSecurityHeaders(options: SecurityHeaderOptions = {}): Recor
       // No inline <script> ships in the production bundle (see module comment).
       "script-src 'self'",
       // React sets style attributes at runtime, so inline *styles* must stay.
-      "style-src 'self' 'unsafe-inline'",
+      // index.html links the Plus Jakarta Sans / JetBrains Mono stylesheet.
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
+      "font-src 'self' data: https://fonts.gstatic.com",
       // Market data comes from public REST hosts and Binance's websocket.
       "connect-src 'self' https: wss:",
       "object-src 'none'",

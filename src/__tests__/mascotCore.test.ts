@@ -315,15 +315,15 @@ describe('v4.4 RUST x MODERN — design tokens (encoded, not imposed)', () => {
 });
 
 describe('L3 SKIN — editable, per project, never touches core', () => {
-  it('speaks the calm palette: lavender accent, dark ink on lavender', () => {
+  it('speaks the product palette: purple accent, mint bull, peach bear', () => {
     const { palette } = TRADING_SKIN;
     expect(palette.masterBlack).toBe('#000000');
-    // The mascot adapts to this product: same accent as App.tsx / index.css,
-    // not a second red borrowed from the master brand.
-    expect(palette.primary).toBe('#7C6CFF');
+    // The mascot adapts to this product: same accent as App.tsx / index.css
+    // after the cybertech refresh (#9D4EDD), not a second red from the master brand.
+    expect(palette.primary).toBe('#9D4EDD');
     expect(palette.bull).toBe('#7EE0B5');
     expect(palette.bear).toBe('#F4A6A6');
-    expect(palette.signal).toBe('#4CC9F0');
+    expect(palette.signal).toBe('#00D9FF');
   });
 
   it('keeps the V4.1 master brand available for the other projects', () => {

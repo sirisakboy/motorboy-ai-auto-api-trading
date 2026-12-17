@@ -49,6 +49,8 @@ export interface ChatModalProps {
    * A sentence the mascot already collected ("ขอดู BTC"). Dropped into the
    * composer and focused, never auto-sent — the user stays the one who asks.
    */
+  initialPrompt?: string;
+  /** Older name for {@link initialPrompt}; kept so existing callers don't break. */
   initialQuestion?: string;
 }
 
@@ -89,8 +91,10 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   geminiApiKey = '',
   onOpenAtsMatrix,
   onOpenSettings,
+  initialPrompt,
   initialQuestion,
 }) => {
+  const seedPrompt = initialPrompt ?? initialQuestion;
   const engineStatus = getAiEngineStatus(geminiApiKey);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -139,8 +143,8 @@ export const ChatModal: React.FC<ChatModalProps> = ({
   // Hand-off from the mascot: put the sentence in the box and focus it. The
   // user still presses enter — a prefilled draft is a suggestion, not a send.
   useEffect(() => {
-    if (!isOpen || !initialQuestion) return;
-    setDraft(initialQuestion);
+    if (!isOpen || !seedPrompt) return;
+    setDraft(seedPrompt);
     setError(null);
     const timer = window.setTimeout(() => {
       const el = document.getElementById('motorboy-chat-input') as HTMLTextAreaElement | null;
@@ -148,7 +152,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({
       el?.setSelectionRange(el.value.length, el.value.length);
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [isOpen, initialQuestion]);
+  }, [isOpen, seedPrompt]);
 
   useEffect(() => {
     try {
