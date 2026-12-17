@@ -205,3 +205,18 @@ traversal ไม่ทะลุไป Yahoo
 
 **บทเรียน / ข้อเสนอ:** หลีกเลี่ยงการอัปโหลดไฟล์ทับ repo ผ่านเว็บ (จะทำให้ history ขาด) —
 ใช้ branch + PR หรือ `git push` จากเครื่องจริง และให้ CI (`typecheck · test · build`) เป็นประตูก่อน merge เสมอ
+
+### CI ที่แดงมาตลอด: Node 20 กับ jsdom 30
+
+ระหว่างตรวจพบว่า check `typecheck · test · build` **failed อยู่ก่อนแล้ว** บน main เดิม (`2ab1d73`) ไม่ใช่จากรอบนี้
+
+สาเหตุจริง (reproduce ได้ในเครื่อง):
+`jsdom@30` ลาก `undici@8` ซึ่งเรียก `zlib.createZstdDecompress` ที่มีตั้งแต่ Node 22.15
+⇒ บน Node 20 มี 15 ไฟล์เทสต์ล้มด้วย `TypeError: Cannot read properties of undefined (reading 'bind')`
+ที่ `node_modules/undici/lib/interceptor/decompress.js:78`
+
+แก้: `ci.yml` ใช้ `node-version: '22'` และประกาศ `"engines": {"node": ">=22.0.0"}` ใน `package.json`
+(Node 20 หมด support แล้ว) — หลังแก้ เทสต์ 413 ตัวผ่านครบทั้งในเครื่องและบน CI
+
+หมายเหตุ: check `Cloudflare Pages` / `Workers Builds: ai` ที่ขึ้น fail ใน PR มาจากฝั่ง Cloudflare (ไม่มี
+build config/env ใน PR preview) ไม่เกี่ยวกับโค้ด; บน commit ก่อนหน้าไม่ได้รัน check เหล่านี้เลย
