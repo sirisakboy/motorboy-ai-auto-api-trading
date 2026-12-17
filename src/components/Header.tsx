@@ -174,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
                 'bg-[#141725] border-white/[0.07] hover:border-[#A89FFF]',
                 'bg-white border-[#ECEAF4] hover:border-[#A89FFF]'
               )} ${notifEnabled ? 'text-[#A89FFF]' : 'text-[#A7A4B8]'}`}
-              aria-label="Notifications"
+              aria-label="การแจ้งเตือน"
             >
               <Bell className="w-4 h-4" />
             </button>
@@ -256,7 +256,7 @@ export const Header: React.FC<HeaderProps> = ({
               'bg-[#141725] border-white/[0.07] text-[#ECEAF4] hover:border-[#A89FFF]',
               'bg-white border-[#ECEAF4] text-[#0F172A] hover:border-[#A89FFF]'
             )}
-            aria-label="Settings"
+            aria-label="ตั้งค่าระบบ"
             data-testid="settings_btn"
           >
             <Settings className="w-4 h-4" />

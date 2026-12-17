@@ -266,7 +266,7 @@ export const SignalDetailModal: React.FC<SignalDetailModalProps> = ({
             type="button"
             onClick={onDismiss}
             className="w-8 h-8 rounded-full bg-[#222640] hover:bg-[#343B52] flex items-center justify-center text-white transition-colors cursor-pointer"
-            aria-label="Close"
+            aria-label="ปิดหน้าต่างรายละเอียดสัญญาณ"
           >
             <X className="w-4 h-4" />
           </button>

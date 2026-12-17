@@ -6,6 +6,7 @@ import {
   validateTradingSignal,
   INCONSISTENT_SIGNAL_LABEL,
 } from '../utils';
+import { CardOpenButton } from './CardOpenButton';
 
 interface CryptoCardProps {
   signal: TradingSignal;
@@ -65,9 +66,13 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
   return (
     <div
       onClick={onSelect}
-      className={`w-full rounded-[18px] ${flashBg} border border-white/[0.07] p-4 transition-colors duration-400 cursor-pointer hover:border-[#7C6CFF]/50 active:scale-[0.99]`}
+      className={`relative w-full rounded-[18px] ${flashBg} border border-white/[0.07] p-4 transition-colors duration-400 cursor-pointer hover:border-[#7C6CFF]/50 active:scale-[0.99]`}
       data-testid={`signal_card_${signal.symbol.toLowerCase()}`}
     >
+      <CardOpenButton
+        label={`เปิดรายละเอียดสัญญาณ ${signal.symbol}`}
+        onActivate={onSelect}
+      />
       {/* Header Row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2.5 min-w-0">
@@ -97,7 +102,9 @@ export const CryptoCard: React.FC<CryptoCardProps> = ({
               onToggleWatchlist(signal.symbol);
             }}
             className="p-2 text-[#A7A4B8] hover:text-[#7C6CFF] transition-colors rounded-full"
-            aria-label="Toggle Watchlist"
+            aria-label={
+              isWatchlisted ? `ลบ ${signal.symbol} ออกจาก Watchlist` : `เพิ่ม ${signal.symbol} ลง Watchlist`
+            }
             data-testid={`watchlist_btn_${signal.symbol}`}
           >
             <Star

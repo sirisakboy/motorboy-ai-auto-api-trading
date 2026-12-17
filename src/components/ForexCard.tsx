@@ -2,6 +2,7 @@ import React from 'react';
 import { Star, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { ForexPair, TradingSignal } from '../types';
 import { formatAsOfLabel, formatNumber } from '../utils';
+import { CardOpenButton } from './CardOpenButton';
 
 interface ForexCardProps {
   forex: ForexPair;
@@ -45,9 +46,10 @@ export const ForexCard: React.FC<ForexCardProps> = ({
   return (
     <div
       onClick={onSelect}
-      className={`w-full rounded-[18px] ${flashBg} border border-white/[0.07] p-4 transition-colors duration-400 cursor-pointer hover:border-[#7C6CFF]/50 active:scale-[0.99]`}
+      className={`relative w-full rounded-[18px] ${flashBg} border border-white/[0.07] p-4 transition-colors duration-400 cursor-pointer hover:border-[#7C6CFF]/50 active:scale-[0.99]`}
       data-testid={`forex_card_${forex.pair.replace('/', '_').toLowerCase()}`}
     >
+      <CardOpenButton label={`เปิดรายละเอียด ${forex.pair}`} onActivate={onSelect} />
       {/* Header Row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-2.5 min-w-0">
@@ -101,7 +103,9 @@ export const ForexCard: React.FC<ForexCardProps> = ({
               onToggleWatchlist(forex.pair);
             }}
             className="p-2 text-[#A7A4B8] hover:text-[#7C6CFF] transition-colors rounded-full"
-            aria-label="Toggle Watchlist"
+            aria-label={
+              isWatchlisted ? `ลบ ${forex.pair} ออกจาก Watchlist` : `เพิ่ม ${forex.pair} ลง Watchlist`
+            }
             data-testid={`watchlist_btn_${forex.pair}`}
           >
             <Star

@@ -39,7 +39,10 @@ export async function triggerDailySnapshotNow(force = false): Promise<void> {
     body: JSON.stringify({ force }),
   });
   if (!res.ok) {
-    throw new Error('ไม่สามารถบันทึกข้อมูลราคาและข่าวรายวันได้');
+    // Surface the server's own explanation (e.g. "ฟีเจอร์นี้ต้องใช้เซิร์ฟเวอร์หลัก")
+    // instead of a generic line the user cannot act on.
+    const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(errBody?.message || 'ไม่สามารถบันทึกข้อมูลราคาและข่าวรายวันได้');
   }
 }
 

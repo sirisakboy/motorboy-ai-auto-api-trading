@@ -44,6 +44,7 @@ import {
 } from './src/server/dailyCsvExporter';
 
 import { handleYahooProxyRequest } from './src/server/yahooProxy';
+import { buildSecurityHeaders, requestIsHttps } from './src/server/securityHeaders';
 import {
   getCachedAiResponse,
   hashPromptSignature,
@@ -60,9 +61,26 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 // Behind Cloud Run / a tunnel the client IP arrives in X-Forwarded-For.
 app.set('trust proxy', 1);
+// Do not advertise the framework: it only helps an attacker pick a payload.
+app.disable('x-powered-by');
+
+/**
+ * Security headers for every response (see src/server/securityHeaders.ts).
+ * CSP is production-only because Vite's dev server needs inline scripts; HSTS is
+ * only sent when the request already arrived over TLS.
+ */
+app.use((req, res, next) => {
+  const headers = buildSecurityHeaders({
+    production: IS_PRODUCTION,
+    https: requestIsHttps(req),
+  });
+  Object.entries(headers).forEach(([name, value]) => res.setHeader(name, value));
+  next();
+});
 
 // Service health check (bypass rate limiter so probes never fail)
 app.get('/api/health', (_req, res) => {

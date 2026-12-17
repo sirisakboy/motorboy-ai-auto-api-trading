@@ -23,6 +23,7 @@ import {
   type MascotCapabilitySpec,
 } from '../mascot/actions';
 import { categorizeHeadlinesHeuristic } from '../services/headlineCategorizationService';
+import { buildSecurityHeaders } from '../server/securityHeaders';
 
 export interface CloudflareEnv {
   GEMINI_API_KEY?: string;
@@ -501,7 +502,36 @@ async function fetchEdgeBacktestCandles(symbolRaw: string, periodDays: number) {
   };
 }
 
+/**
+ * Security headers for every edge response.
+ *
+ * The Express server has had these since this review round, but the edge handler
+ * used by Cloudflare Pages/Workers is a *separate* implementation — without this
+ * wrapper the same app answered with no CSP, no nosniff and no referrer policy
+ * depending on which host it happened to run on. Headers are re-created rather
+ * than mutated because a streamed Response's header bag can be immutable.
+ */
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  Object.entries(buildSecurityHeaders({ production: true, https: true })).forEach(([name, value]) => {
+    headers.set(name, value);
+  });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export async function handleCloudflareApiRequest(
+  request: Request,
+  env: CloudflareEnv = {}
+): Promise<Response> {
+  const response = await routeCloudflareApiRequest(request, env);
+  return withSecurityHeaders(response);
+}
+
+async function routeCloudflareApiRequest(
   request: Request,
   env: CloudflareEnv = {}
 ): Promise<Response> {
@@ -1231,6 +1261,32 @@ ${signal ? `- สัญญาณเทคนิค: ${signal.type} (ความ
       rotationState: { lastRotationDateKey: null, nextAssetIndex: 0, cycleLength: 30 },
       cachedAssets: [],
     });
+  }
+
+  /**
+   * Routes the Express build serves from local disk (archives, CSV exports,
+   * cache rotation) have no storage on the edge. Answering a *named* 501 lets
+   * the UI say "ฟีเจอร์นี้ใช้ได้เฉพาะเซิร์ฟเวอร์หลัก" instead of failing on an
+   * opaque 404 that looks like a bug.
+   */
+  const EDGE_UNSUPPORTED = [
+    '/api/archive/daily/run',
+    '/api/archive/daily/export.csv',
+    '/api/archive/historical-cache/rotate',
+  ];
+  if (
+    EDGE_UNSUPPORTED.includes(pathname) ||
+    /^\/api\/archive\/historical-cache\/[^/]+$/.test(pathname)
+  ) {
+    return jsonResponse(
+      {
+        error: 'unsupported_on_edge',
+        kind: 'EDGE_NO_STORAGE',
+        retryable: false,
+        message: 'ฟีเจอร์นี้ต้องใช้เซิร์ฟเวอร์หลัก (มีพื้นที่เก็บไฟล์) — Edge ไม่มี storage',
+      },
+      501
+    );
   }
 
   return jsonResponse({ error: 'Not found' }, 404);

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, TrendingDown, TrendingUp } from 'lucide-react';
 import { formatPercent, formatAsOf, formatAsOfLabel } from '../../utils';
+import { CardOpenButton } from '../CardOpenButton';
 
 export type StockAccent = 'amber' | 'lavender';
 
@@ -117,8 +118,9 @@ export const StockCardShell: React.FC<StockCardView> = ({
   return (
     <div
       onClick={onSelect}
-      className={`w-full rounded-[18px] bg-[#141725] border border-white/[0.07] p-4 transition-all duration-150 active:scale-[0.99] ${tone.hover} cursor-pointer`}
+      className={`relative w-full rounded-[18px] bg-[#141725] border border-white/[0.07] p-4 transition-all duration-150 active:scale-[0.99] ${tone.hover} cursor-pointer`}
     >
+      <CardOpenButton label={`เปิดรายละเอียด ${symbol}`} onActivate={onSelect} />
       <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2">
         {/* Left: Symbol + Name */}
         <div className="flex items-center space-x-3 min-w-0">
