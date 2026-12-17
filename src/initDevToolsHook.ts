@@ -7,7 +7,15 @@
  * or when listeners/subscribers arrays in DevTools contain undefined elements.
  */
 
-if (typeof window !== 'undefined') {
+/**
+ * DEV-ONLY. This whole module exists to survive broken React DevTools /
+ * Fast Refresh instrumentation, which produces the noisy
+ * "React instrumentation encountered an error" console.error and can crash the
+ * hook itself. None of that exists in a production build — and shipping a fake
+ * `__REACT_DEVTOOLS_GLOBAL_HOOK__` in production only masks real errors and adds
+ * startup work for every visitor. Guarding on DEV lets Rollup drop the module.
+ */
+if (import.meta.env.DEV && typeof window !== 'undefined') {
   const origConsoleError = console.error;
   console.error = function (...args: any[]) {
     if (

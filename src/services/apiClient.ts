@@ -15,13 +15,23 @@ import {
   ForeignStock,
 } from '../types';
 
+/**
+ * รายชื่อสินทรัพย์ที่ติดตาม — **ไม่มีราคา/เปอร์เซ็นต์ตัวอย่าง**
+ *
+ * เดิมไฟล์นี้ฝังราคาปลอมไว้ (BTC 92,450 / SHIB 0.0000245) และถูกใช้เป็นค่าเริ่มต้น
+ * ก่อนข้อมูลจริงจะมาถึง ทำให้เกิดบั๊กที่ผู้ใช้เห็น: การ์ดโชว์ราคาสด $71,692
+ * แต่ SL/TP คำนวณจาก 92,450 → SL 90,364 สูงกว่าราคาเข้าในไม้ LONG
+ *
+ * กติกาใหม่: price = 0 แปลว่า "ยังไม่รู้ราคา" — UI ต้องรอข้อมูลจริงและไม่สร้างสัญญาณ
+ * จนกว่าจะมีราคา (ดู isUsablePrice ใน generateRealSignals)
+ */
 export const CRYPTO_INITIAL: CryptoCoin[] = [
-  { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', binanceSymbol: 'BTCUSDT', price: 92450.0, change: 2.35, high: 93200.0, low: 90100.0, volume: 34500000.0, flash: 'NONE' },
-  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', binanceSymbol: 'ETHUSDT', price: 3420.5, change: 1.82, high: 3480.0, low: 3340.0, volume: 18200000.0, flash: 'NONE' },
-  { id: 'solana', symbol: 'SOL', name: 'Solana', binanceSymbol: 'SOLUSDT', price: 212.4, change: 4.15, high: 218.0, low: 202.0, volume: 8900000.0, flash: 'NONE' },
-  { id: 'binancecoin', symbol: 'BNB', name: 'BNB', binanceSymbol: 'BNBUSDT', price: 645.2, change: 0.95, high: 652.0, low: 638.0, volume: 4300000.0, flash: 'NONE' },
-  { id: 'ripple', symbol: 'XRP', name: 'XRP', binanceSymbol: 'XRPUSDT', price: 2.48, change: -1.20, high: 2.58, low: 2.42, volume: 12400000.0, flash: 'NONE' },
-  { id: 'shiba-inu', symbol: 'SHIB', name: 'Shiba Inu', binanceSymbol: 'SHIBUSDT', price: 0.0000245, change: 3.12, high: 0.0000260, low: 0.0000230, volume: 450000000.0, flash: 'NONE' },
+  { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', binanceSymbol: 'BTCUSDT', price: 0, change: 0, flash: 'NONE' },
+  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', binanceSymbol: 'ETHUSDT', price: 0, change: 0, flash: 'NONE' },
+  { id: 'solana', symbol: 'SOL', name: 'Solana', binanceSymbol: 'SOLUSDT', price: 0, change: 0, flash: 'NONE' },
+  { id: 'binancecoin', symbol: 'BNB', name: 'BNB', binanceSymbol: 'BNBUSDT', price: 0, change: 0, flash: 'NONE' },
+  { id: 'ripple', symbol: 'XRP', name: 'XRP', binanceSymbol: 'XRPUSDT', price: 0, change: 0, flash: 'NONE' },
+  { id: 'shiba-inu', symbol: 'SHIB', name: 'Shiba Inu', binanceSymbol: 'SHIBUSDT', price: 0, change: 0, flash: 'NONE' },
 ];
 
 export const FOREX_PAIRS: string[] = [
@@ -33,12 +43,30 @@ export const FOREX_PAIRS: string[] = [
   'USD/CHF',
 ];
 
-export const STOCK_SYMBOLS: StockIndex[] = [
+/**
+ * เวลาที่ข้อมูลตัวอย่าง (bundled snapshot) ถูกบันทึกไว้
+ * ใช้ติดป้าย "ณ วันที่/เวลา" ทุกครั้งที่ยังไม่ได้ดึงข้อมูลสด
+ * — ตัวเลขคงที่ต้องไม่ถูกนำเสนอเสมือนราคาปัจจุบัน
+ */
+export const SEED_SNAPSHOT_AT = '2026-10-01T09:00:00.000Z';
+
+/** ติดธง "ไม่ใช่ข้อมูลสด" + เวลาอ้างอิงให้ข้อมูลตั้งต้นทุกก้อน */
+function stampSeedSnapshot<T extends { isLive?: boolean; updatedAt?: string }>(items: T[]): T[] {
+  return items.map((item) => ({
+    ...item,
+    isLive: false,
+    updatedAt: item.updatedAt ?? SEED_SNAPSHOT_AT,
+  }));
+}
+
+const STOCK_SYMBOLS_RAW: StockIndex[] = [
   { symbol: 'SET', name: 'SET Index', price: 1378.45, change: 0.42, status: 'CLOSED', schedule: 'SET Mon-Fri 10:00-12:30, 14:30-16:30 ICT', isLive: false },
   { symbol: 'NASDAQ', name: 'NASDAQ', price: 18942.10, change: 1.15, status: 'CLOSED', schedule: 'US Market 09:30-16:00 EST', isLive: false },
   { symbol: 'S&P500', name: 'S&P 500', price: 5983.25, change: 0.68, status: 'CLOSED', schedule: 'US Market 09:30-16:00 EST', isLive: false },
   { symbol: 'DJI', name: 'Dow Jones', price: 43729.80, change: -0.12, status: 'CLOSED', schedule: 'US Market 09:30-16:00 EST', isLive: false },
 ];
+
+export const STOCK_SYMBOLS: StockIndex[] = stampSeedSnapshot(STOCK_SYMBOLS_RAW);
 
 /** Yahoo Finance symbols for live index quotes. */
 const INDEX_YAHOO_MAP: Record<string, string> = {
@@ -109,29 +137,33 @@ export async function fetchStockIndices(prev: StockIndex[] = STOCK_SYMBOLS): Pro
   return prev.map((s) => ({ ...s, isLive: false }));
 }
 
-export const THAI_STOCKS: ThaiStock[] = [
-  { symbol: 'AOT', name: 'ท่าอากาศยานไทย', nameEn: 'Airports of Thailand', sector: 'ท่องเที่ยว & การบิน', price: 62.50, change: 1.25, volume: 18500000, marketCap: '875,000', pe: 32.5, dividendYield: 1.8, googleFinanceUrl: 'https://www.google.com/finance/quote/AOT:SET' },
-  { symbol: 'CPALL', name: 'ซีพีออลล์', nameEn: 'CP All', sector: 'ค้าปลีก', price: 58.75, change: 0.85, volume: 12300000, marketCap: '421,000', pe: 24.8, dividendYield: 2.1, googleFinanceUrl: 'https://www.google.com/finance/quote/CPALL:SET' },
-  { symbol: 'SCC', name: 'เอสซีจี', nameEn: 'Siam Cement', sector: 'วัสดุก่อสร้าง', price: 285.00, change: -0.52, volume: 3200000, marketCap: '405,000', pe: 15.2, dividendYield: 3.8, googleFinanceUrl: 'https://www.google.com/finance/quote/SCC:SET' },
-  { symbol: 'PTT', name: 'ปตท.', nameEn: 'PTT PCL', sector: 'พลังงาน', price: 34.25, change: 2.10, volume: 28700000, marketCap: '480,000', pe: 8.5, dividendYield: 5.2, googleFinanceUrl: 'https://www.google.com/finance/quote/PTT:SET' },
-  { symbol: 'DELTA', name: 'เดลต้า', nameEn: 'Delta Electronics', sector: 'อิเล็กทรอนิกส์', price: 128.50, change: 3.45, volume: 8900000, marketCap: '295,000', pe: 42.1, dividendYield: 0.8, googleFinanceUrl: 'https://www.google.com/finance/quote/DELTA:SET' },
-  { symbol: 'KBANK', name: 'กสิกรไทย', nameEn: 'Kasikornbank', sector: 'ธนาคาร', price: 142.00, change: 0.71, volume: 9800000, marketCap: '338,000', pe: 10.2, dividendYield: 4.5, googleFinanceUrl: 'https://www.google.com/finance/quote/KBANK:SET' },
-  { symbol: 'BH', name: 'บำรุงราษฎร์', nameEn: 'Bangkok Dusit Medical', sector: 'สาธารณสุข', price: 245.00, change: 1.65, volume: 5600000, marketCap: '315,000', pe: 28.3, dividendYield: 1.5, googleFinanceUrl: 'https://www.google.com/finance/quote/BH:SET' },
-  { symbol: 'ADVANC', name: 'แอดวานซ์', nameEn: 'Advanced Info Service', sector: 'สื่อสาร', price: 365.00, change: 0.55, volume: 4200000, marketCap: '335,000', pe: 22.1, dividendYield: 2.8, googleFinanceUrl: 'https://www.google.com/finance/quote/ADVANC:SET' },
-  { symbol: 'GULF', name: 'กัลฟ์', nameEn: 'Gulf Energy', sector: 'พลังงานไฟฟ้า', price: 48.50, change: 1.90, volume: 15200000, marketCap: '290,000', pe: 18.5, dividendYield: 2.2, googleFinanceUrl: 'https://www.google.com/finance/quote/GULF:SET' },
-  { symbol: 'TRUE', name: 'ทรู', nameEn: 'True Corporation', sector: 'สื่อสาร', price: 11.80, change: -0.84, volume: 32100000, marketCap: '168,000', pe: 45.2, dividendYield: 0.5, googleFinanceUrl: 'https://www.google.com/finance/quote/TRUE:SET' },
+const THAI_STOCKS_RAW: ThaiStock[] = [
+  { symbol: 'AOT', name: 'ท่าอากาศยานไทย', nameEn: 'Airports of Thailand', sector: 'ท่องเที่ยว & การบิน', price: 62.50, change: 1.25, volume: 18500000, marketCap: '875,000', pe: 32.5, dividendYield: 1.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AOT.BK' },
+  { symbol: 'CPALL', name: 'ซีพีออลล์', nameEn: 'CP All', sector: 'ค้าปลีก', price: 58.75, change: 0.85, volume: 12300000, marketCap: '421,000', pe: 24.8, dividendYield: 2.1, yahooFinanceUrl: 'https://finance.yahoo.com/quote/CPALL.BK' },
+  { symbol: 'SCC', name: 'เอสซีจี', nameEn: 'Siam Cement', sector: 'วัสดุก่อสร้าง', price: 285.00, change: -0.52, volume: 3200000, marketCap: '405,000', pe: 15.2, dividendYield: 3.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/SCC.BK' },
+  { symbol: 'PTT', name: 'ปตท.', nameEn: 'PTT PCL', sector: 'พลังงาน', price: 34.25, change: 2.10, volume: 28700000, marketCap: '480,000', pe: 8.5, dividendYield: 5.2, yahooFinanceUrl: 'https://finance.yahoo.com/quote/PTT.BK' },
+  { symbol: 'DELTA', name: 'เดลต้า', nameEn: 'Delta Electronics', sector: 'อิเล็กทรอนิกส์', price: 128.50, change: 3.45, volume: 8900000, marketCap: '295,000', pe: 42.1, dividendYield: 0.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/DELTA.BK' },
+  { symbol: 'KBANK', name: 'กสิกรไทย', nameEn: 'Kasikornbank', sector: 'ธนาคาร', price: 142.00, change: 0.71, volume: 9800000, marketCap: '338,000', pe: 10.2, dividendYield: 4.5, yahooFinanceUrl: 'https://finance.yahoo.com/quote/KBANK.BK' },
+  { symbol: 'BH', name: 'บำรุงราษฎร์', nameEn: 'Bangkok Dusit Medical', sector: 'สาธารณสุข', price: 245.00, change: 1.65, volume: 5600000, marketCap: '315,000', pe: 28.3, dividendYield: 1.5, yahooFinanceUrl: 'https://finance.yahoo.com/quote/BH.BK' },
+  { symbol: 'ADVANC', name: 'แอดวานซ์', nameEn: 'Advanced Info Service', sector: 'สื่อสาร', price: 365.00, change: 0.55, volume: 4200000, marketCap: '335,000', pe: 22.1, dividendYield: 2.8, yahooFinanceUrl: 'https://finance.yahoo.com/quote/ADVANC.BK' },
+  { symbol: 'GULF', name: 'กัลฟ์', nameEn: 'Gulf Energy', sector: 'พลังงานไฟฟ้า', price: 48.50, change: 1.90, volume: 15200000, marketCap: '290,000', pe: 18.5, dividendYield: 2.2, yahooFinanceUrl: 'https://finance.yahoo.com/quote/GULF.BK' },
+  { symbol: 'TRUE', name: 'ทรู', nameEn: 'True Corporation', sector: 'สื่อสาร', price: 11.80, change: -0.84, volume: 32100000, marketCap: '168,000', pe: 45.2, dividendYield: 0.5, yahooFinanceUrl: 'https://finance.yahoo.com/quote/TRUE.BK' },
 ];
 
-export const FOREIGN_STOCKS: ForeignStock[] = [
-  { symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', price: 234.80, change: 1.52, volume: 52300000, marketCap: '3.62T', pe: 32.5, high52w: 244.50, low52w: 164.08, googleFinanceUrl: 'https://www.google.com/finance/quote/AAPL:NASDAQ' },
-  { symbol: 'NVDA', name: 'NVIDIA Corp', sector: 'Semiconductor', price: 142.65, change: 4.28, volume: 89200000, marketCap: '3.48T', pe: 62.8, high52w: 153.13, low52w: 75.61, googleFinanceUrl: 'https://www.google.com/finance/quote/NVDA:NASDAQ' },
-  { symbol: 'TSLA', name: 'Tesla Inc.', sector: 'EV & Clean Energy', price: 412.50, change: -2.15, volume: 78500000, marketCap: '1.32T', pe: 115.2, high52w: 488.54, low52w: 138.80, googleFinanceUrl: 'https://www.google.com/finance/quote/TSLA:NASDAQ' },
-  { symbol: 'GOOGL', name: 'Alphabet Inc.', sector: 'Technology', price: 192.30, change: 0.98, volume: 28100000, marketCap: '2.38T', pe: 24.8, high52w: 207.71, low52w: 147.22, googleFinanceUrl: 'https://www.google.com/finance/quote/GOOGL:NASDAQ' },
-  { symbol: 'MSFT', name: 'Microsoft Corp', sector: 'Technology', price: 512.40, change: 1.22, volume: 22400000, marketCap: '3.81T', pe: 35.2, high52w: 527.35, low52w: 385.58, googleFinanceUrl: 'https://www.google.com/finance/quote/MSFT:NASDAQ' },
-  { symbol: 'META', name: 'Meta Platforms', sector: 'Technology', price: 762.80, change: 2.45, volume: 18900000, marketCap: '1.93T', pe: 28.5, high52w: 780.20, low52w: 426.37, googleFinanceUrl: 'https://www.google.com/finance/quote/META:NASDAQ' },
-  { symbol: 'AMZN', name: 'Amazon.com', sector: 'E-Commerce & Cloud', price: 228.50, change: 1.05, volume: 35600000, marketCap: '2.41T', pe: 42.1, high52w: 242.52, low52w: 161.02, googleFinanceUrl: 'https://www.google.com/finance/quote/AMZN:NASDAQ' },
-  { symbol: 'AVGO', name: 'Broadcom Inc.', sector: 'Semiconductor', price: 198.75, change: 3.18, volume: 31200000, marketCap: '932B', pe: 45.8, high52w: 251.88, low52w: 128.00, googleFinanceUrl: 'https://www.google.com/finance/quote/AVGO:NASDAQ' },
+export const THAI_STOCKS: ThaiStock[] = stampSeedSnapshot(THAI_STOCKS_RAW);
+
+const FOREIGN_STOCKS_RAW: ForeignStock[] = [
+  { symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', price: 234.80, change: 1.52, volume: 52300000, marketCap: '3.62T', pe: 32.5, high52w: 244.50, low52w: 164.08, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AAPL' },
+  { symbol: 'NVDA', name: 'NVIDIA Corp', sector: 'Semiconductor', price: 142.65, change: 4.28, volume: 89200000, marketCap: '3.48T', pe: 62.8, high52w: 153.13, low52w: 75.61, yahooFinanceUrl: 'https://finance.yahoo.com/quote/NVDA' },
+  { symbol: 'TSLA', name: 'Tesla Inc.', sector: 'EV & Clean Energy', price: 412.50, change: -2.15, volume: 78500000, marketCap: '1.32T', pe: 115.2, high52w: 488.54, low52w: 138.80, yahooFinanceUrl: 'https://finance.yahoo.com/quote/TSLA' },
+  { symbol: 'GOOGL', name: 'Alphabet Inc.', sector: 'Technology', price: 192.30, change: 0.98, volume: 28100000, marketCap: '2.38T', pe: 24.8, high52w: 207.71, low52w: 147.22, yahooFinanceUrl: 'https://finance.yahoo.com/quote/GOOGL' },
+  { symbol: 'MSFT', name: 'Microsoft Corp', sector: 'Technology', price: 512.40, change: 1.22, volume: 22400000, marketCap: '3.81T', pe: 35.2, high52w: 527.35, low52w: 385.58, yahooFinanceUrl: 'https://finance.yahoo.com/quote/MSFT' },
+  { symbol: 'META', name: 'Meta Platforms', sector: 'Technology', price: 762.80, change: 2.45, volume: 18900000, marketCap: '1.93T', pe: 28.5, high52w: 780.20, low52w: 426.37, yahooFinanceUrl: 'https://finance.yahoo.com/quote/META' },
+  { symbol: 'AMZN', name: 'Amazon.com', sector: 'E-Commerce & Cloud', price: 228.50, change: 1.05, volume: 35600000, marketCap: '2.41T', pe: 42.1, high52w: 242.52, low52w: 161.02, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AMZN' },
+  { symbol: 'AVGO', name: 'Broadcom Inc.', sector: 'Semiconductor', price: 198.75, change: 3.18, volume: 31200000, marketCap: '932B', pe: 45.8, high52w: 251.88, low52w: 128.00, yahooFinanceUrl: 'https://finance.yahoo.com/quote/AVGO' },
 ];
+
+export const FOREIGN_STOCKS: ForeignStock[] = stampSeedSnapshot(FOREIGN_STOCKS_RAW);
 
 const NEWS_SOURCES = [
   { url: 'https://www.coindesk.com/arc/outboundfeeds/rss/', name: 'CoinDesk', category: 'CRYPTO' as const },
@@ -201,8 +233,6 @@ function mapRssItemToArticle(
     summary: item.description ? item.description.replace(/<[^>]*>?/gm, '').slice(0, 160) + '...' : undefined,
     isCurated: false,
     fetchedAt: new Date().toISOString(),
-    publishedAt: item.pubDate || undefined,
-    stale: !!item.pubDate && Number.isFinite(Date.parse(item.pubDate)) && Date.now() - Date.parse(item.pubDate) > 36 * 60 * 60 * 1000,
   };
 }
 
@@ -674,14 +704,14 @@ export async function fetchForexRates(prevRates: ForexPair[] = []): Promise<Fore
   if (prevRates.length > 0) {
     return prevRates.map((p) => ({ ...p, flash: 'NONE' as const, isLive: false }));
   }
-  return [
+  return stampSeedSnapshot<ForexPair>([
     { pair: 'EUR/USD', price: 1.0845, change: 0.12, flash: 'NONE', isLive: false },
     { pair: 'USD/JPY', price: 154.20, change: -0.25, flash: 'NONE', isLive: false },
     { pair: 'GBP/USD', price: 1.2980, change: 0.08, flash: 'NONE', isLive: false },
     { pair: 'USD/THB', price: 36.45, change: -0.15, flash: 'NONE', isLive: false },
     { pair: 'AUD/USD', price: 0.6550, change: 0.30, flash: 'NONE', isLive: false },
     { pair: 'USD/CHF', price: 0.8860, change: -0.05, flash: 'NONE', isLive: false },
-  ];
+  ]);
 }
 
 function analyzeSentiment(title: string): Sentiment {
@@ -947,7 +977,7 @@ export async function fetchMitradeLiveNews(): Promise<NewsArticle[]> {
 }
 
 /**
- * Fetch news from the central Cloudflare RSS registry plus existing provider fallbacks.
+ * Fetch real-time market and financial news from MSN Money, Yahoo World News, Mitrade, and Global Feeds
  */
 export async function fetchNews(): Promise<NewsArticle[]> {
   const articles: NewsArticle[] = [];
@@ -955,9 +985,9 @@ export async function fetchNews(): Promise<NewsArticle[]> {
 
   // Curated fallback pool — tagged isCurated:true so UI can badge "ข้อมูลสำรอง".
   // Shown only to fill gaps when live feeds fail, sorted AFTER live items.
-  const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
-  const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
-  const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso }));
+  const msnNews = getMsnMoneyCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
+  const projectNews = getProjectExpansionCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
+  const mitradeNews = getMitradeCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso }));
 
   // Fetch all live groups in parallel (crypto, yahoo, macro, thai, mitrade)
   const yahooPromise = fetchYahooWorldNews();
@@ -977,7 +1007,7 @@ export async function fetchNews(): Promise<NewsArticle[]> {
   if (yahooResults.status === 'fulfilled') {
     articles.push(...yahooResults.value.map((a) => ({ fetchedAt: nowIso, isCurated: false, ...a })));
   } else {
-    articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, time: 'ข้อมูลตัวอย่าง · ไม่ใช่ข่าวสด', isCurated: true, fetchedAt: nowIso })));
+    articles.push(...getYahooWorldCuratedNews().map((a) => ({ ...a, isCurated: true, fetchedAt: nowIso })));
   }
 
   if (mitradeResults.status === 'fulfilled' && mitradeResults.value.length > 0) {
@@ -1017,12 +1047,17 @@ export async function fetchNews(): Promise<NewsArticle[]> {
     dedupedArticles.push({ ...a, id: finalId });
   }
 
-  // Keep live reports first, then order by publication time rather than fixed category priority.
+  // Sort: live first, curated fallback last; then by category priority
+  const catRank = (a: NewsArticle) => {
+    if (a.category === 'MSN_MONEY') return 0;
+    if (a.category === 'MITRADE') return 1;
+    if (a.category === 'YAHOO_WORLD') return 2;
+    if (a.category === 'MACRO') return 3;
+    return 4;
+  };
   dedupedArticles.sort((a, b) => {
     if (!!a.isCurated !== !!b.isCurated) return a.isCurated ? 1 : -1;
-    const aTime = Date.parse(a.publishedAt || a.fetchedAt || '') || 0;
-    const bTime = Date.parse(b.publishedAt || b.fetchedAt || '') || 0;
-    return bTime - aTime;
+    return catRank(a) - catRank(b);
   });
 
   return dedupedArticles;
@@ -1339,19 +1374,25 @@ async function fetchFrankfurterSeries(pair: string): Promise<number[] | null> {
 }
 
 /**
+ * ราคาที่ใช้สร้างสัญญาณต้องเป็นค่าจริงเท่านั้น (>0 และ finite)
+ *
+ * บั๊กเดิม: ถ้าราคายังไม่มา generator จะแทนด้วยราคาสมมติ (BTC 92,500 / SHIB 0.0000245)
+ * ทำให้การ์ดแสดง "ราคาจริง $71,361" แต่ SL/TP คำนวณจาก 92,500 → SL 90,364 สูงกว่าราคาเข้า
+ * ทั้งที่สัญญาณเป็น LONG = ข้อมูลที่ดูน่าเชื่อถือแต่ผิด
+ * ทางแก้: ไม่มีราคา = ไม่มีสัญญาณ (ดีกว่าแสดงแผนที่ใช้ไม่ได้)
+ */
+function isUsablePrice(price: unknown): price is number {
+  return typeof price === 'number' && Number.isFinite(price) && price > 0;
+}
+
+/**
  * Generate real-time trading signals with technical levels, SL/TP and AI similarity
+ * (ข้ามสินทรัพย์ที่ยังไม่มีราคาจริง — ไม่แต่งตัวเลขขึ้นมาเอง)
  */
 export function generateRealSignals(coins: CryptoCoin[]): TradingSignal[] {
-  return coins.map((coin, idx) => {
+  return coins.filter((coin) => isUsablePrice(coin.price)).map((coin, idx) => {
     const isLong = coin.change >= 0;
-    const p = coin.price > 0 ? coin.price : (
-      coin.symbol === 'BTC' ? 92500.0 :
-      coin.symbol === 'ETH' ? 3450.0 :
-      coin.symbol === 'SOL' ? 210.0 :
-      coin.symbol === 'BNB' ? 640.0 :
-      coin.symbol === 'XRP' ? 2.45 :
-      coin.symbol === 'SHIB' ? 0.0000245 : 100.0
-    );
+    const p = coin.price;
 
     const momentumVol = Math.abs(coin.change) / 100.0;
     // Adaptive risk levels scaled by 24h volatility (clamped 2%-20% of price)
@@ -1412,9 +1453,9 @@ export function generateRealSignals(coins: CryptoCoin[]): TradingSignal[] {
  * technical levels (Support & Resistance), central bank drivers, and AI similarity.
  */
 export function generateForexSignals(forexRates: ForexPair[]): TradingSignal[] {
-  return forexRates.map((f, idx) => {
+  return forexRates.filter((f) => isUsablePrice(f.price)).map((f, idx) => {
     const isLong = f.change >= 0;
-    const p = f.price > 0 ? f.price : 1.0;
+    const p = f.price;
     const [base, quote] = f.pair.split('/');
 
     // Realistic Forex Pip Variations (e.g. 40-70 pips SL, 90-150 pips TP)
@@ -1659,7 +1700,7 @@ export async function fetchForeignStockPrices(prev: ForeignStock[] = FOREIGN_STO
  * Generate trading signals for Thai stocks
  */
 export function generateThaiStockSignals(stocks: ThaiStock[]): TradingSignal[] {
-  return stocks.map((stock, idx) => {
+  return stocks.filter((stock) => isUsablePrice(stock.price)).map((stock, idx) => {
     const isLong = stock.change >= 0;
     const p = stock.price;
 
@@ -1709,7 +1750,7 @@ export function generateThaiStockSignals(stocks: ThaiStock[]): TradingSignal[] {
  * Generate trading signals for Foreign stocks
  */
 export function generateForeignStockSignals(stocks: ForeignStock[]): TradingSignal[] {
-  return stocks.map((stock, idx) => {
+  return stocks.filter((stock) => isUsablePrice(stock.price)).map((stock, idx) => {
     const isLong = stock.change >= 0;
     const p = stock.price;
 

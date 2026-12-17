@@ -1,11 +1,7 @@
 import React from 'react';
-import { Star } from 'lucide-react';
+import { Star, TrendingDown, TrendingUp } from 'lucide-react';
 import { formatPercent, formatAsOf, formatAsOfLabel } from '../../utils';
-import {
-  MomentumDirectionIcon,
-  MomentumSparkline,
-  getMomentumDirection,
-} from '../MomentumSparkline';
+import { CardOpenButton } from '../CardOpenButton';
 
 export type StockAccent = 'amber' | 'lavender';
 
@@ -111,13 +107,7 @@ export const StockCardShell: React.FC<StockCardView> = ({
   onSelect,
 }) => {
   const tone = ACCENT[accent];
-  const direction = getMomentumDirection(change);
-  const changeColorClass =
-    direction === 'UP'
-      ? 'text-[#7EE0B5]'
-      : direction === 'DOWN'
-      ? 'text-[#FFB86B]'
-      : 'text-[#A7A4B8]';
+  const isPositive = change >= 0;
   const asOfLabel = isLive === false ? formatAsOfLabel(updatedAt) : '';
   const liveTitle = isLive === false
     ? asOfLabel
@@ -128,8 +118,9 @@ export const StockCardShell: React.FC<StockCardView> = ({
   return (
     <div
       onClick={onSelect}
-      className={`w-full rounded-[18px] bg-[#141725] border border-white/[0.07] p-4 transition-all duration-150 active:scale-[0.99] ${tone.hover} cursor-pointer`}
+      className={`relative w-full rounded-[18px] bg-[#141725] border border-white/[0.07] p-4 transition-all duration-150 active:scale-[0.99] ${tone.hover} cursor-pointer`}
     >
+      <CardOpenButton label={`เปิดรายละเอียด ${symbol}`} onActivate={onSelect} />
       <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2">
         {/* Left: Symbol + Name */}
         <div className="flex items-center space-x-3 min-w-0">
@@ -182,15 +173,16 @@ export const StockCardShell: React.FC<StockCardView> = ({
           <div>
             <div className="text-white font-black text-lg tabular-nums">{priceText}</div>
             <div
-              className={`text-sm font-extrabold flex items-center justify-end gap-1.5 ${changeColorClass}`}
+              className={`text-sm font-extrabold flex items-center justify-end gap-1 ${
+                isPositive ? 'text-[#7EE0B5]' : 'text-[#FFB86B]'
+              }`}
             >
-              <MomentumSparkline change={change} symbol={symbol} />
-              <MomentumDirectionIcon
-                change={change}
-                symbol={symbol}
-                className="w-3.5 h-3.5"
-              />
-              <span className="tabular-nums">{formatPercent(change)}</span>
+              {isPositive ? (
+                <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              {formatPercent(change)}
             </div>
           </div>
           <button

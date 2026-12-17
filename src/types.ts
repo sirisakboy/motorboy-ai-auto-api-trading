@@ -72,7 +72,7 @@ export interface ThaiStock {
   flash?: FlashDirection;
   isLive?: boolean;
   updatedAt?: string;
-  googleFinanceUrl?: string;
+  yahooFinanceUrl?: string;
 }
 
 export interface ForeignStock {
@@ -89,7 +89,7 @@ export interface ForeignStock {
   flash?: FlashDirection;
   isLive?: boolean;
   updatedAt?: string;
-  googleFinanceUrl?: string;
+  yahooFinanceUrl?: string;
 }
 
 export interface TradingSignal {
@@ -124,35 +124,6 @@ export interface ProjectDetails {
   targetBeneficiaries: string[];
 }
 
-export type NewsCategory =
-  | 'MSN_MONEY'
-  | 'CRYPTO'
-  | 'FOREX'
-  | 'MACRO'
-  | 'PROJECT_EXPANSION'
-  | 'YAHOO_WORLD'
-  | 'MITRADE'
-  | 'THAILAND'
-  | 'ASIA'
-  | 'GLOBAL'
-  | 'CENTRAL_BANKS'
-  | 'ECONOMY'
-  | 'CORPORATE'
-  | 'FOREX_MACRO'
-  | 'ENERGY_COMMODITIES'
-  | 'GEOPOLITICS'
-  | 'TECHNOLOGY_AI';
-
-export interface RssFeedRecord {
-  id?: number;
-  name: string;
-  url: string;
-  category: NewsCategory;
-  isEnabled?: boolean;
-  lastFetchedAt?: string | null;
-  lastStatus?: number;
-}
-
 export interface NewsArticle {
   id: string;
   title: string;
@@ -160,14 +131,12 @@ export interface NewsArticle {
   time: string;
   url: string;
   sentiment: Sentiment;
-  category?: NewsCategory;
+  category?: 'MSN_MONEY' | 'CRYPTO' | 'FOREX' | 'MACRO' | 'PROJECT_EXPANSION' | 'YAHOO_WORLD' | 'MITRADE';
   impact?: 'HIGH' | 'MEDIUM' | 'LOW';
   summary?: string;
   projectDetails?: ProjectDetails;
   isCurated?: boolean;
   fetchedAt?: string;
-  publishedAt?: string;
-  stale?: boolean;
 }
 
 export interface MarketHoursInfo {
@@ -215,7 +184,7 @@ export interface LongTermProjectAnalysis {
   strategicRisk: string;
   investmentHorizon: string;
   strategyAdvice: string;
-  source: 'POOLSIDE_AI' | 'FUNDAMENTAL_QUANT';
+  source: 'GEMINI_AI' | 'FUNDAMENTAL_QUANT';
   timestamp: string;
 }
 
@@ -244,7 +213,8 @@ export interface TradingHistoryEntry {
     | 'PRICE_ALERT'
     | 'NEWS_ANALYSIS'
     | 'AUTO_MARKET_IMPACT'
-    | 'LONG_TERM_PROJECT';
+    | 'LONG_TERM_PROJECT'
+    | 'PORTFOLIO_REBALANCE';
   symbol: string;
   action: 'LONG' | 'SHORT' | 'ALERT' | 'NEUTRAL' | 'BUY' | 'SELL' | 'HOLD';
   price: number;
@@ -253,6 +223,44 @@ export interface TradingHistoryEntry {
   sl?: number;
   tp?: number;
   timestamp: string;
+}
+
+export interface PortfolioRebalanceAsset {
+  id: string;
+  symbol: string;
+  name: string;
+  currentUnits: number;
+  currentPrice: number;
+  targetPct: number;
+  category?: 'CRYPTO' | 'STOCK' | 'FOREX' | 'CASH';
+}
+
+export interface PortfolioRebalanceItemResult {
+  asset: PortfolioRebalanceAsset;
+  currentValue: number;
+  currentPct: number;
+  targetValue: number;
+  targetUnits: number;
+  driftPct: number;
+  deltaValue: number; // positive = BUY, negative = SELL
+  deltaUnits: number;
+  action: 'BUY' | 'SELL' | 'HOLD';
+}
+
+export interface PortfolioRebalancePlan {
+  totalCurrentValue: number;
+  effectiveTotalValue: number;
+  cashAdjustment: number;
+  totalTargetPct: number;
+  isBalanced: boolean;
+  items: PortfolioRebalanceItemResult[];
+  ordersToExecute: {
+    symbol: string;
+    action: 'BUY' | 'SELL';
+    amountValue: number;
+    amountUnits: number;
+    targetPct: number;
+  }[];
 }
 
 export interface HolisticMarketAdvice {
@@ -267,7 +275,7 @@ export interface HolisticMarketAdvice {
   bearishSignalsCount: number;
   bullishNewsCount: number;
   bearishNewsCount: number;
-  source: 'POOLSIDE_AI' | 'TECHNICAL_QUANT';
+  source: 'GEMINI_AI' | 'TECHNICAL_QUANT';
   timestamp: string;
 }
 
@@ -289,7 +297,27 @@ export interface UserSettingsProfile {
   updatedAt: string;
 }
 
-/** Unified realtime chat message (Firestore `chatRooms/{roomId}/messages`). */
+/** Unified chat message stored in local browser storage. */
+/**
+ * Metadata that turns a chat bubble into a transparent AI answer
+ * (Brand Book v2.0 §09): what it looked at, why it said it, which voice it used.
+ * Optional so messages stored before this upgrade still load.
+ */
+export interface ChatMessageMeta {
+  /** โทนเสียงที่ใช้ตอบ */
+  tone?: 'friend' | 'coach' | 'expert';
+  /** "ดูจาก: …" — แหล่งข้อมูลที่ใช้จริง */
+  sources?: string[];
+  /** เหตุผล 3 ข้อ (ดึงจากคำตอบ) */
+  reasons?: string[];
+  /** llm = Gemini, quant = เครื่องคำนวณในเครื่อง */
+  depth?: 'llm' | 'quant';
+  /** ข้อความนี้สตรีมมาทีละคำหรือไม่ */
+  streamed?: boolean;
+  /** เวลาตอบ หน่วยมิลลิวินาที */
+  latencyMs?: number;
+}
+
 export interface ChatMessage {
   id: string;
   uid: string;
@@ -297,6 +325,7 @@ export interface ChatMessage {
   photoURL?: string | null;
   text: string;
   createdAt: string;
+  meta?: ChatMessageMeta;
 }
 
 /* ========================================================================
@@ -389,6 +418,20 @@ export interface NewsAnalysisResult {
 /** Drawdown Monitor & Peak-to-Trough Analytics Types */
 export type DrawdownRiskStatus = 'NORMAL' | 'WARNING' | 'CRITICAL' | 'EXTREME';
 
+/**
+ * จุดอ้างอิงที่ใช้คำนวณ drawdown — ต้องเป็นข้อมูลจริงเท่านั้น
+ * CUSTOM = จุดสูงสุด/ต้นทุนที่ผู้ใช้บันทึกเอง · API_52W = 52-week high จากผู้ให้บริการข้อมูล
+ * NONE = ยังไม่มีจุดอ้างอิง (ห้ามแต่งตัวเลขขึ้นมาเอง)
+ */
+/**
+ * ที่มาของจุดพีคที่ใช้คำนวณ drawdown
+ * - CUSTOM: ผู้ใช้ตั้งเอง (ชนะเสมอ)
+ * - API_52W: จุดสูงสุด 52 สัปดาห์จากผู้ให้บริการข้อมูล
+ * - AI_AUTO: AI เก็บ high-water mark จากราคาสดที่แอปเห็น (เรียลไทม์)
+ * - NONE: ยังไม่มีจุดอ้างอิงจริง (ไม่นับ ไม่แจ้งเตือน)
+ */
+export type DrawdownReferenceSource = 'CUSTOM' | 'API_52W' | 'AI_AUTO' | 'NONE';
+
 export interface DrawdownAsset {
   id: string;
   symbol: string;
@@ -396,6 +439,8 @@ export interface DrawdownAsset {
   category: 'CRYPTO' | 'THAI_STOCK' | 'FOREIGN_STOCK' | 'FOREX';
   currentPrice: number;
   peakPrice: number;
+  /** ที่มาของ peakPrice — 'NONE' แปลว่ายังติดตามไม่ได้ (แสดง 0% ไม่ใช่ค่าสมมติ) */
+  referenceSource?: DrawdownReferenceSource;
   troughPrice: number;
   currentDrawdownPct: number;
   maxDrawdownPct: number;

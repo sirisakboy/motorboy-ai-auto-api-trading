@@ -12,9 +12,9 @@ concurrency:
 
 jobs:
   verify:
-    name: news validation · legacy audit · build
+    name: typecheck · test · build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
@@ -25,48 +25,31 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
-
-      - name: News Intelligence typecheck
-        run: npm run typecheck:news
-
-      - name: News Intelligence unit tests
-        run: npm run test:news
-
-      - name: Legacy repository typecheck (baseline audit)
-        id: legacy-typecheck
-        continue-on-error: true
+      - name: Typecheck (client + server)
         run: npm run typecheck
 
-      - name: Legacy unit tests (baseline audit)
-        id: legacy-tests
-        continue-on-error: true
+      - name: Unit tests
         run: npm test
 
-      - name: Production frontend build
-        run: npm run build:web
+      - name: Production build
+        run: npx vite build
 
       - name: Smoke-test the production server
         env:
           NODE_ENV: production
           PORT: '3100'
         run: |
-          ./node_modules/.bin/tsx server.ts &
+          npx tsx server.ts &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do
             if curl -sf -o /dev/null http://localhost:3100/; then break; fi
             sleep 1
           done
           CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/)
           API=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3100/api/does-not-exist)
+          kill "$SERVER_PID"
           echo "GET / -> $CODE, GET /api/does-not-exist -> $API"
           test "$CODE" = "200"
           test "$API" = "404"
-
-      - name: Report legacy baseline debt
-        if: always()
-        run: |
-          echo "Legacy typecheck outcome: ${{ steps.legacy-typecheck.outcome }}"
-          echo "Legacy test outcome: ${{ steps.legacy-tests.outcome }}"
